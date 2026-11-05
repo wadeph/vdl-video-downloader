@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/nav_download"
+        android:checked="true"
+        android:icon="@drawable/ic_download"
+        android:title="@string/tab_download" />
+
+    <item
+        android:id="@+id/nav_library"
+        android:icon="@drawable/ic_videos"
+        android:title="@string/tab_library" />
+
+</menu>

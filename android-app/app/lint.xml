@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- youtubedl-android 在运行时通过自身 R.raw.ytdlp 读取该文件，lint 无法识别这种引用。 -->
+    <issue id="UnusedResources">
+        <ignore path="src/main/res/raw/ytdlp" />
+    </issue>
+</lint>

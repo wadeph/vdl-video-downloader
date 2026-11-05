@@ -1,0 +1,21 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 用户资料仍由客户端维护，只能读写自己的 profiles/{uid}。
+    match /profiles/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // 云端视频元数据、用量与配额只能由后端 Admin SDK 读写。
+    // 客户端通过 Cloud Functions 访问，规则层直接拒绝任何直读/直写，
+    // 防止通过修改路径或文档 ID 访问其他用户的数据。
+    match /users/{uid}/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /config/{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

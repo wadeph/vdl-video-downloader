@@ -1,0 +1,52 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // 后端在用户调用 beginUpload 时写入这条预约记录，包含 ownerUid、sizeBytes 与状态。
+    // 单文件大小与配额由后端在预约时校验；这里再要求实际写入大小与预约完全一致。
+    function reservation(uid, videoId) {
+      return firestore.get(/databases/(default)/documents/users/$(uid)/videos/$(videoId)).data;
+    }
+
+    function accountActive(uid) {
+      return !firestore.exists(/databases/(default)/documents/users/$(uid)/meta/accountDeletion);
+    }
+
+    // 视频对象：只有本人、且已由后端预约、大小完全一致时才能写入。
+    // 任何客户端直读都被拒绝；播放与下载统一走后端签发的短期 URL。
+    match /users/{uid}/videos/{videoId}/{fileName} {
+      allow read: if false;
+      allow write: if request.auth != null
+        && request.auth.uid == uid
+        && accountActive(uid)
+        && fileName.matches('original\\.(mp4|mkv|webm|mov|m4v|avi|flv|ts)')
+        && ('users/' + uid + '/videos/' + videoId + '/' + fileName)
+          == reservation(uid, videoId).storagePath
+        && request.resource.size == reservation(uid, videoId).sizeBytes
+        && request.resource.contentType.matches('video/.*')
+        && reservation(uid, videoId).ownerUid == uid
+        && reservation(uid, videoId).status == 'pending_upload';
+      allow delete: if false;
+    }
+
+    // 缩略图随视频一起上传，体积很小，也必须归属本人。
+    match /users/{uid}/thumbnails/{videoId} {
+      allow read: if false;
+      allow write: if request.auth != null
+        && request.auth.uid == uid
+        && accountActive(uid)
+        && request.resource.size > 0
+        && request.resource.size <= reservation(uid, videoId).maxThumbnailBytes
+        && request.resource.contentType.matches('image/.*')
+        && reservation(uid, videoId).ownerUid == uid
+        && ('users/' + uid + '/thumbnails/' + videoId)
+          == reservation(uid, videoId).thumbnailPath
+        && reservation(uid, videoId).status == 'pending_upload';
+      allow delete: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

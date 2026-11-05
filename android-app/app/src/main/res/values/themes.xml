@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.VDL" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/vdl_primary</item>
+        <item name="colorOnPrimary">@color/vdl_on_primary</item>
+        <item name="colorPrimaryContainer">@color/vdl_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/vdl_on_primary_container</item>
+        <item name="colorSecondary">@color/vdl_secondary</item>
+        <item name="colorOnSecondary">@color/vdl_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/vdl_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/vdl_on_secondary_container</item>
+
+        <item name="android:colorBackground">@color/vdl_background</item>
+        <item name="colorSurface">@color/vdl_surface</item>
+        <item name="colorOnSurface">@color/vdl_on_surface</item>
+        <item name="colorSurfaceVariant">@color/vdl_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/vdl_on_surface_variant</item>
+        <item name="colorOutline">@color/vdl_outline</item>
+        <item name="colorOutlineVariant">@color/vdl_outline_variant</item>
+        <item name="colorError">@color/vdl_error</item>
+        <item name="colorOnError">@color/vdl_on_error</item>
+
+        <item name="android:statusBarColor">@color/vdl_background</item>
+        <item name="android:navigationBarColor">@color/vdl_surface</item>
+        <item name="android:windowLightStatusBar">@bool/vdl_light_system_bars</item>
+        <item name="android:windowBackground">@color/vdl_background</item>
+    </style>
+
+    <style name="Theme.VDL.Transparent" parent="Theme.VDL">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
+</resources>

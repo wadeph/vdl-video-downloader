@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VDL 短片下载</string>
+    <string name="share_target_label">下载到 VDL</string>
+    <string name="share_download_title">下载这个视频？</string>
+    <string name="share_download_message">%1$s\n%2$s\n\n确认后将开始下载。</string>
+    <string name="share_download_confirm">下载</string>
+    <string name="share_invalid_title">无法识别分享内容</string>
+    <string name="share_invalid_ok">知道了</string>
+    <string name="download_in_progress">当前正在下载，请稍后再试。</string>
+
+    <string name="tab_download">下载</string>
+    <string name="tab_library">视频库</string>
+
+    <string name="download_heading">粘贴链接，保存视频</string>
+    <string name="download_support">支持 YouTube Shorts、Instagram Reels 和 X</string>
+    <string name="link_hint">视频链接</string>
+    <string name="paste">粘贴</string>
+    <string name="clear_link">清除链接</string>
+    <string name="start_download">下载视频</string>
+    <string name="downloading_button">下载中…</string>
+    <string name="inspecting_button">获取信息…</string>
+    <string name="video_untitled">未命名视频</string>
+    <string name="account_entry">登录与账号</string>
+    <string name="settings">设置</string>
+    <string name="back">返回</string>
+
+    <string name="status_preparing_title">正在获取视频信息…</string>
+    <string name="status_preparing_detail">正在解析链接并读取视频信息，请稍候</string>
+    <string name="status_eta_unknown">正在计算剩余时间…</string>
+    <string name="status_eta_seconds">剩余约 %1$d 秒</string>
+    <string name="status_eta_minutes">剩余约 %1$d 分 %2$d 秒</string>
+    <string name="status_eta_soon">即将完成…</string>
+    <string name="status_progress_detail">%1$d%% · %2$s</string>
+    <string name="status_saved_title">已保存到视频库</string>
+    <string name="status_exists_title">已下载此视频</string>
+    <string name="status_cancelled_title">已取消下载</string>
+    <string name="status_interrupted_title">下载已中断</string>
+    <string name="status_interrupted_detail">应用在后台被系统终止；已保留下载进度，点击重试继续。</string>
+    <string name="status_error_title">下载失败</string>
+    <string name="download_notification_channel">下载任务</string>
+    <string name="download_notification_title">正在下载视频</string>
+    <string name="download_notification_preparing">正在获取视频信息…</string>
+    <string name="view_video">查看</string>
+    <string name="view_saved_video">查看视频</string>
+    <string name="retry">重试</string>
+    <string name="open_account_settings">打开登录与账号</string>
+    <string name="cancel">取消</string>
+
+    <string name="settings_title">设置</string>
+    <string name="account_section_title">我的账号</string>
+    <string name="account_summary_signed_out">未登录 · 登录或注册</string>
+    <string name="account_summary_signed_in">%1$s · %2$s</string>
+    <string name="account_section">视频平台登录（可选）</string>
+    <string name="account_explanation">这里只用于下载受限内容，与上面的 VDL 账号完全独立。部分私密或需登录的视频需要平台 Cookie；Cookie 仅保存在本机，用于下载时向平台证明登录状态，请勿分享给他人。\n\nInstagram 可在应用内登录；YouTube 和 X 请用电脑浏览器导出 cookies.txt 后在这里导入。</string>
+    <string name="account_instagram_login">Instagram 应用内登录</string>
+    <string name="account_import_cookies">导入 cookies.txt</string>
+    <string name="account_remove_cookies">移除 Cookie</string>
+    <string name="account_connected">已连接</string>
+    <string name="account_not_connected">未连接</string>
+    <string name="account_none">尚未导入 Cookie。需要登录的视频会下载失败，可在这里登录或导入。</string>
+    <string name="remove_cookie_title">移除 Cookie？</string>
+    <string name="remove_cookie_message">移除后需要重新登录或导入 Cookie，才能下载受限内容。</string>
+    <string name="cookie_imported_message">Cookie 已保存，请重新点击下载。</string>
+    <string name="cookie_removed_message">已移除 Cookie。</string>
+    <string name="cookie_import_failed">导入 Cookie 失败：%1$s</string>
+    <string name="about_section">关于</string>
+    <string name="about_version">VDL 短片下载 %1$s\n使用 yt-dlp 与 ffmpeg 在设备本地完成下载。</string>
+
+    <string name="login_title">登录 Instagram</string>
+    <string name="login_hint">登录完成后会自动保存 Cookie；如未自动保存，请点右上角“保存”。应用只保存 Cookie，不会保存密码。</string>
+    <string name="login_session_missing">未检测到登录会话。请先完成登录（含平台要求的人脸/短信验证），再点“保存”。</string>
+    <string name="save">保存</string>
+    <string name="close">关闭</string>
+
+    <string name="library_title">视频库</string>
+    <string name="library_summary">%1$d 个视频 · %2$s</string>
+    <string name="library_summary_filtered">%1$d / %2$d 个视频 · %3$s</string>
+    <string name="search_hint">搜索标题或创作者</string>
+    <string name="filter">筛选</string>
+    <string name="filter_platform">平台</string>
+    <string name="filter_platform_all">全部平台</string>
+    <string name="filter_date_label">下载时间</string>
+    <string name="filter_all">全部</string>
+    <string name="filter_today">今天</string>
+    <string name="filter_week">近 7 天</string>
+    <string name="filter_month">近 30 天</string>
+    <string name="filter_specific_date">选择日期…</string>
+    <string name="filter_specific_date_active">%1$d月%2$d日</string>
+    <string name="filter_reset">重置</string>
+    <string name="filter_done">完成</string>
+    <string name="platform_youtube">YouTube</string>
+    <string name="platform_instagram">Instagram</string>
+    <string name="platform_x">X</string>
+    <string name="select_date">选择日期</string>
+
+    <string name="empty_title">还没有下载的视频</string>
+    <string name="empty_subtitle">去下载页粘贴一个链接，保存后会显示在这里。</string>
+    <string name="empty_filtered_title">没有匹配的视频</string>
+    <string name="empty_filtered_subtitle">试试其他关键词，或调整筛选条件。</string>
+    <string name="go_download">去下载</string>
+
+    <string name="share">分享</string>
+    <string name="open_original">查看原链接</string>
+    <string name="open_original_failed">无法打开原链接</string>
+    <string name="delete_video">删除视频</string>
+    <string name="delete">删除</string>
+    <string name="remove">移除</string>
+    <string name="delete_video_title">删除视频？</string>
+    <string name="delete_video_message">确定删除「%1$s」吗？视频源文件会一并删除，且不可恢复。</string>
+    <string name="video_deleted">视频已删除</string>
+    <string name="video_delete_failed">删除失败，请重试</string>
+    <string name="video_more">更多操作：%1$s</string>
+    <string name="share_chooser">分享到</string>
+    <string name="no_player">没有找到可播放视频的应用</string>
+    <string name="share_failed">分享失败：%1$s</string>
+    <string name="clipboard_empty">剪贴板中没有文本</string>
+    <string name="video_meta">%1$s · %2$s</string>
+    <string name="video_likes">点赞 %1$s</string>
+    <string name="content_video_item">%1$s，%2$s</string>
+    <string name="duration_badge">时长 %1$s</string>
+
+    <!-- VDL 账号：与视频平台的 Cookie / 登录完全独立 -->
+    <string name="auth_account_label">VDL 账号</string>
+    <string name="auth_email">邮箱</string>
+    <string name="auth_password">密码</string>
+    <string name="auth_confirm_password">确认密码</string>
+
+    <string name="auth_login_title">登录 VDL</string>
+    <string name="auth_login_subtitle">登录后可管理账号与邮箱验证。下载视频不需要登录。</string>
+    <string name="auth_register_title">创建账号</string>
+    <string name="auth_register_subtitle">注册后请完成邮箱验证。下载视频不需要登录。</string>
+    <string name="auth_login_button">登录</string>
+    <string name="auth_register_button">注册</string>
+    <string name="auth_signing_in">登录中…</string>
+    <string name="auth_registering">注册中…</string>
+    <string name="auth_have_account">已有账号？登录</string>
+    <string name="auth_no_account">还没有账号？注册</string>
+    <string name="auth_forgot_password">忘记密码？</string>
+    <string name="auth_password_rule">至少 8 个字符，需包含字母和数字</string>
+
+    <string name="auth_verify_title">验证邮箱</string>
+    <string name="auth_verify_message">我们已向 %1$s 发送验证邮件。请打开邮件中的链接完成验证，然后回到这里点“我已验证”。</string>
+    <string name="auth_verification_hint">验证邮件可能会被归入垃圾邮件；也可以稍后在我的账号页重新发送。</string>
+    <string name="auth_resend_verification">重新发送验证邮件</string>
+    <string name="auth_resend_countdown">重新发送（%1$d 秒）</string>
+    <string name="auth_resend_sent">验证邮件已重新发送，请检查收件箱和垃圾邮件文件夹。</string>
+    <string name="auth_check_verified">我已验证</string>
+    <string name="auth_checking_verification">正在检查…</string>
+    <string name="auth_not_verified_yet">邮箱还没有验证。请先点击邮件中的链接，再试一次。</string>
+    <string name="auth_verified_message">邮箱已验证。</string>
+
+    <string name="auth_reset_title">重置密码</string>
+    <string name="auth_reset_subtitle">输入注册邮箱，我们会发送密码重置邮件。请在邮件打开的页面完成重置。</string>
+    <string name="auth_reset_send">发送重置邮件</string>
+    <string name="auth_reset_sending">发送中…</string>
+    <string name="auth_reset_sent_title">请检查邮箱</string>
+    <string name="auth_reset_sent_message">如果该邮箱已注册，我们会发送密码重置邮件。请检查收件箱和垃圾邮件文件夹。</string>
+    <string name="auth_back_to_login">返回登录</string>
+
+    <string name="auth_account_title">我的账号</string>
+    <string name="auth_account_signed_out_title">未登录</string>
+    <string name="auth_account_signed_out_message">登录 VDL 账号后可管理邮箱验证、密码与账号。下载视频不需要账号。</string>
+    <string name="auth_account_login_or_register">登录或注册</string>
+    <string name="auth_account_unknown_email">未设置邮箱</string>
+    <string name="auth_status_verified">已验证</string>
+    <string name="auth_status_unverified">未验证</string>
+    <string name="auth_verified_hint">邮箱已验证。</string>
+    <string name="auth_unverified_hint">邮箱尚未验证，建议尽快验证以保障账号安全。</string>
+    <string name="auth_verify_email_action">验证邮箱</string>
+    <string name="auth_reset_password_action">重置密码</string>
+    <string name="auth_logout_action">退出登录</string>
+    <string name="auth_delete_action">删除账号</string>
+    <string name="auth_account_local_note">登录后，新下载的视频会自动备份到你的私有云端视频库；本机文件不会被自动删除。退出登录或删除账号都不会删除本机已下载的视频。</string>
+
+    <string name="auth_logout_title">退出登录？</string>
+    <string name="auth_logout_message">退出后会清除本机的云端视频库缓存，本机已下载的视频不会被删除；重新登录后可继续同步。</string>
+    <string name="auth_logout_done">已退出登录。</string>
+
+    <string name="auth_delete_title">删除账号？</string>
+    <string name="auth_delete_message">确定删除 %1$s 吗？账号、个人资料与云端视频（含缩略图）会从服务器删除，操作不可恢复。本机已下载的视频会保留。</string>
+    <string name="auth_delete_confirm">删除</string>
+    <string name="auth_delete_progress">正在删除账号与云端视频…</string>
+    <string name="auth_delete_done">账号与云端视频已删除。</string>
+    <string name="auth_delete_cloud_failed">云端数据删除失败，账号未删除：%1$s</string>
+    <string name="auth_delete_profile_warning">账号已删除，但个人资料未能删除：%1$s</string>
+    <string name="auth_delete_partial_failure">个人资料已删除，但登录账号未能删除：%1$s</string>
+    <string name="auth_delete_profile_removed_reauth">个人资料已删除，请重新输入密码完成账号删除。</string>
+
+    <string name="auth_reauth_title">确认身份</string>
+    <string name="auth_reauth_message">为了安全，删除账号前需要重新输入当前密码。</string>
+    <string name="auth_reauth_confirm">确认</string>
+    <string name="auth_reauth_failed">密码不正确，请重试。</string>
+
+    <string name="auth_signed_in_message">已登录。</string>
+
+    <string name="auth_config_title">认证服务未配置</string>
+    <string name="auth_config_message">当前安装包没有 Firebase 配置，账号功能暂不可用。下载视频不受影响。</string>
+    <string name="auth_config_help">查看配置步骤</string>
+    <string name="auth_config_steps">1. 在 Firebase 控制台创建项目，并添加包名为 com.vdl.android 的 Android 应用。\n\n2. 在 Authentication → Sign-in method 中启用“电子邮件/密码”。\n\n3. 建议创建 Firestore 数据库，并部署 README 中的安全规则；个人资料保存在 profiles/{uid}。\n\n4. 打开 google-services.json，把 api_key、mobilesdk_app_id、project_id 写入 android-app/local.properties：\n\nvdl.firebase.apiKey=...\nvdl.firebase.appId=...\nvdl.firebase.projectId=...\n\n5. 重新构建并安装 APK。缺少配置时，账号页会一直显示本提示。</string>
+    <string name="auth_config_dialog_ok">知道了</string>
+
+    <string name="auth_error_not_configured">认证服务未配置，请先完成 Firebase 配置。</string>
+    <string name="auth_error_invalid_email">邮箱格式不正确。</string>
+    <string name="auth_error_weak_password">密码强度不足，请至少 8 位并包含字母和数字。</string>
+    <string name="auth_error_email_in_use">该邮箱已注册，请直接登录。</string>
+    <string name="auth_error_invalid_credentials">邮箱或密码不正确。</string>
+    <string name="auth_error_too_many_requests">尝试次数过多，请稍后再试。</string>
+    <string name="auth_error_network">网络连接失败，请检查网络后重试。</string>
+    <string name="auth_error_user_disabled">该账号已被停用，无法继续操作。</string>
+    <string name="auth_error_recent_login">需要重新验证身份，请重新输入密码。</string>
+    <string name="auth_error_operation_not_allowed">当前登录方式不可用，请检查 Firebase 控制台的认证配置。</string>
+    <string name="auth_error_session_expired">登录已失效，请重新登录。</string>
+    <string name="auth_error_unknown">操作失败，请稍后重试。</string>
+
+    <string name="auth_field_email_required">请输入邮箱。</string>
+    <string name="auth_field_email_invalid">请输入有效的邮箱地址。</string>
+    <string name="auth_field_password_required">请输入密码。</string>
+    <string name="auth_field_password_short">密码至少 8 个字符。</string>
+    <string name="auth_field_password_weak">密码需同时包含字母和数字。</string>
+    <string name="auth_field_confirm_required">请再次输入密码。</string>
+    <string name="auth_field_password_mismatch">两次输入的密码不一致。</string>
+
+    <string name="profile_error_permission">缺少个人资料读写权限，请检查 Firestore 安全规则。</string>
+    <string name="profile_error_unavailable">个人资料服务暂时不可用。</string>
+    <string name="profile_error_unknown">个人资料操作失败。</string>
+
+    <!-- 语言设置 -->
+    <string name="language_section">语言</string>
+    <string name="language_card_title">应用语言</string>
+    <string name="language_summary_system">跟随系统</string>
+    <string name="language_dialog_title">选择语言</string>
+    <string name="language_english">English</string>
+    <string name="language_chinese">中文（简体）</string>
+
+    <!-- 链接解析错误与平台名称 -->
+    <string name="link_error_empty_share">分享内容为空</string>
+    <string name="link_error_no_shared_link">分享内容中没有可下载的 YouTube、Instagram 或 X 视频链接</string>
+    <string name="link_error_empty_input">请输入视频链接</string>
+    <string name="link_error_multiple_links">一次只能下载一个链接</string>
+    <string name="link_error_invalid_url">链接格式不正确，请提供完整的 http(s) 链接</string>
+    <string name="link_error_short_link">t.co 是短链，请先在浏览器中打开，再复制 x.com/.../status/... 形式的链接</string>
+    <string name="link_error_unsupported_platform">暂不支持该平台，仅支持 YouTube、Instagram 与 X 视频链接</string>
+    <string name="link_error_playlist">暂不支持播放列表，请提供单个 Shorts 或视频链接</string>
+    <string name="link_error_youtube_id_missing">无法从该 YouTube 链接中解析出视频 ID</string>
+    <string name="link_error_youtube_id_invalid">YouTube 视频 ID 格式不正确</string>
+    <string name="link_error_instagram_unrecognized">无法识别该 Instagram 链接，请使用 /reel/&lt;code&gt;/、/p/&lt;code&gt;/ 或 /tv/&lt;code&gt;/ 形式的链接</string>
+    <string name="link_error_instagram_share_link">分享短链请在浏览器中打开后，复制地址栏里 /reel/ 开头的链接</string>
+    <string name="link_error_instagram_stories">暂不支持 Instagram Stories（快拍）</string>
+    <string name="link_error_instagram_missing_code">Instagram 链接缺少视频代码</string>
+    <string name="link_error_instagram_not_single">该 Instagram 链接不是单条视频</string>
+    <string name="link_error_instagram_code_invalid">Instagram 短代码格式不正确</string>
+    <string name="link_error_x_unrecognized">无法识别该 X 链接，请使用 x.com/&lt;用户&gt;/status/&lt;id&gt; 形式的链接</string>
+    <string name="link_error_x_username">X 用户名格式不正确</string>
+    <string name="link_error_x_status_id">X 帖子 ID 格式不正确</string>
+
+    <string name="link_kind_youtube_short">YouTube Shorts</string>
+    <string name="link_kind_youtube_video">YouTube 视频</string>
+    <string name="link_kind_instagram_reel">Instagram Reel</string>
+    <string name="link_kind_instagram_post">Instagram 帖子</string>
+    <string name="link_kind_instagram_igtv">Instagram IGTV</string>
+    <string name="link_kind_x_video">X 视频</string>
+
+    <!-- 下载组件错误 -->
+    <string name="download_error_parse_info">无法解析视频信息，请稍后重试</string>
+    <string name="download_error_storage">无法创建下载目录，请检查手机存储空间</string>
+    <string name="download_error_no_file">下载已结束，但没有找到视频文件，请重试</string>
+    <string name="download_error_init">初始化下载组件失败：%1$s</string>
+    <string name="download_error_unknown">未知错误</string>
+    <string name="download_error_generic">下载失败，请稍后重试</string>
+    <string name="download_error_login_required">该内容需要登录或验证。Instagram 可在“登录与账号”中应用内登录；YouTube 或 X 受限内容请导入浏览器导出的 cookies.txt 后重试。</string>
+    <string name="download_error_region">该视频在当前地区不可用（地区限制）。</string>
+    <string name="download_error_unavailable">视频不可用：可能已删除、设为私密或受地区限制。</string>
+    <string name="download_error_unrecognized_link">无法识别该链接，请确认是单条 Reel 或 Shorts 链接。</string>
+    <string name="download_error_rate_limited">请求过于频繁，已被平台限流，请稍后重试。</string>
+    <string name="download_error_network">网络连接失败或超时，请检查网络后重试。</string>
+    <string name="download_error_ffmpeg">下载组件缺少 ffmpeg，无法合并音视频。</string>
+    <string name="download_error_detail">下载失败：%1$s</string>
+    <string name="download_failed_fallback">下载失败</string>
+
+    <!-- Cookie 导入错误 -->
+    <string name="cookie_error_read">无法读取所选文件</string>
+    <string name="cookie_error_empty">所选文件为空</string>
+    <string name="cookie_error_too_large">文件过大，请选择有效的 cookies.txt</string>
+    <string name="cookie_error_format">不是有效的 Netscape cookies.txt 文件</string>
+    <string name="cookie_error_invalid">Cookie 内容无效</string>
+    <string name="cookie_error_replace">无法替换旧的 Cookie 文件</string>
+
+    <!-- 云端视频库 -->
+    <string name="video_count">%1$d 个视频</string>
+    <string name="cloud_only_badge">仅云端</string>
+    <string name="cloud_status_local_only">仅保存在本机</string>
+    <string name="cloud_status_queued">等待上传</string>
+    <string name="cloud_status_uploading">正在上传 %1$d%%</string>
+    <string name="cloud_status_synced">已保存到云端</string>
+    <string name="cloud_status_failed">上传失败 · 重试</string>
+    <string name="cloud_status_failed_with_message">上传失败 · 重试：%1$s</string>
+
+    <string name="cloud_card_signed_in_title">云端视频库</string>
+    <string name="cloud_card_signed_out_title">云端视频库</string>
+    <string name="cloud_card_signed_out_subtitle">登录 VDL 账号后，新下载的视频会自动备份，并在其他设备同步。</string>
+    <string name="cloud_sign_in">登录</string>
+    <string name="cloud_card_unavailable_title">云服务未配置</string>
+    <string name="cloud_card_unavailable_subtitle">完成 cloud-backend 部署与 Firebase 配置后，视频会自动备份并跨设备同步。</string>
+    <string name="cloud_card_syncing">正在同步云端视频库…</string>
+    <string name="cloud_card_offline">离线：显示上次同步的云端视频库</string>
+    <string name="cloud_usage_summary">%1$s / %2$s · %3$s</string>
+
+    <string name="cloud_error_not_configured">云服务未配置。请先部署 VDL 云后端并填写 Firebase 配置。</string>
+    <string name="cloud_error_signed_out">请先登录 VDL 账号。</string>
+    <string name="cloud_error_permission">登录状态已失效或没有访问权限，请重新登录。</string>
+    <string name="cloud_error_not_found">云端视频不存在或已被删除。</string>
+    <string name="cloud_error_quota">云端存储空间不足，请删除云端视频后重试。</string>
+    <string name="cloud_error_too_large">文件超过单个上传大小限制。</string>
+    <string name="cloud_error_invalid">上传参数无效，请重试。</string>
+    <string name="cloud_error_conflict">该视频已存在不同版本，请删除云端记录后重试。</string>
+    <string name="cloud_error_offline">网络连接失败，请检查网络后重试。</string>
+    <string name="cloud_error_server">云端服务暂时不可用，请稍后重试。</string>
+    <string name="cloud_error_storage">云端文件读写失败，请稍后重试。</string>
+    <string name="cloud_error_hash">文件校验失败，请重新下载后再上传。</string>
+    <string name="cloud_error_unknown">云端操作失败，请稍后重试。</string>
+
+    <string name="cloud_upload_queued">已加入云端上传队列。</string>
+    <string name="cloud_notification_title">正在上传视频到云端</string>
+    <string name="cloud_notification_channel">云端上传</string>
+    <string name="backup_to_cloud">备份到云端</string>
+    <string name="retry_upload">重试上传</string>
+    <string name="download_local_copy">下载到本机</string>
+    <string name="delete_local_copy">删除本机副本</string>
+    <string name="delete_cloud_video">删除云端视频</string>
+    <string name="delete_local_title">删除本机副本？</string>
+    <string name="delete_local_message">将从本机删除《%1$s》的视频文件。云端副本会保留，可在其他设备继续观看。</string>
+    <string name="delete_cloud_title">删除云端视频？</string>
+    <string name="delete_cloud_message">将从云端和所有设备移除《%1$s》，本机已下载的副本会保留。此操作无法撤销。</string>
+    <string name="local_copy_deleted_cloud_kept">已删除本机副本，云端视频仍保留。</string>
+    <string name="cloud_video_deleted">已删除云端视频。</string>
+    <string name="cloud_video_delete_failed">删除云端视频失败，请重试。</string>
+    <string name="cloud_download_started">正在下载到本机…</string>
+    <string name="cloud_download_done">已保存到本机。</string>
+    <string name="cloud_video_not_ready">视频尚未完成上传，暂时无法播放。</string>
+    <string name="cloud_player_error">无法播放该云端视频，请重试。</string>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vdl_primary">#5B5BD6</color>
+    <color name="vdl_on_primary">#FFFFFF</color>
+    <color name="vdl_primary_container">#E3E1FF</color>
+    <color name="vdl_on_primary_container">#191744</color>
+    <color name="vdl_secondary">#605BD6</color>
+    <color name="vdl_on_secondary">#FFFFFF</color>
+    <color name="vdl_secondary_container">#E3E1FF</color>
+    <color name="vdl_on_secondary_container">#211F55</color>
+    <color name="vdl_background">#F7F7FB</color>
+    <color name="vdl_surface">#FFFFFF</color>
+    <color name="vdl_on_surface">#1B1B21</color>
+    <color name="vdl_on_surface_variant">#5D5D6A</color>
+    <color name="vdl_surface_variant">#E8E8F0</color>
+    <color name="vdl_outline">#C3C3D0</color>
+    <color name="vdl_outline_variant">#E0E0E8</color>
+    <color name="vdl_error">#BA1A1A</color>
+    <color name="vdl_on_error">#FFFFFF</color>
+    <color name="vdl_success">#2E7D32</color>
+    <color name="vdl_warning">#9A6700</color>
+    <color name="ic_launcher_background">#6950EA</color>
+</resources>

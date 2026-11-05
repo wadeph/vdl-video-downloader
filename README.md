@@ -1,0 +1,236 @@
+# VDL：Instagram / YouTube Shorts 视频下载器
+
+一个基于 [yt-dlp](https://github.com/yt-dlp/yt-dlp) 的命令行小工具：传入一个或多个
+Instagram Reel（或帖子）与 YouTube Shorts 链接，自动识别平台并下载视频。
+
+## Android 应用
+
+同一套链接识别与下载能力已封装为原生 Android 应用（Kotlin + 内嵌 yt-dlp/FFmpeg）：
+下载页聚焦单一操作，视频库支持搜索、平台与日期筛选、3:4 卡片与 ⋯ 菜单，
+账号管理独立在设置页；也可从 Instagram、YouTube、X 的分享菜单直接发送到 VDL，
+确认后立即下载。支持 YouTube、Instagram 与 X 视频。1.1.0 起新增可选的 VDL 邮箱账号
+（注册、登录、邮箱验证、找回密码、删除账号，基于 Firebase Authentication），
+与视频平台 Cookie 完全独立；下载不需要登录。1.2.0 起设置页可切换
+**English / 中文（简体）/ 跟随系统**，语言选择持久保存。1.3.0 起登录用户下载的视频
+可自动备份到私有云端视频库，并在其他设备同步；后端使用 Firebase Storage + Firestore +
+Cloud Functions，代码与部署说明见 [cloud-backend/README.md](cloud-backend/README.md)。
+安装包与构建说明见 [android-app/README.md](android-app/README.md)。
+
+1.3.1 是本次源码审查后的修复版（下载取消竞态、离线令牌刷新、云端删除近期认证等）；
+1.3.2 修复切到后台时下载被取消的问题：下载改由应用级前台服务承载，返回应用后状态仍在，
+进程被系统回收时会显示“下载已中断”并可继续重试。1.3.3 让视频库页的云服务提示卡片
+在向下浏览列表时自动收起、向上滚动时重新展开；1.3.4 在每个视频卡片下方显示该视频/帖子的
+点赞数（下载时读取，并随云端备份同步）。1.3.5 修复应用内登录 Instagram 后仍提示“需要登录或
+验证”的问题：内置 yt-dlp 升级到 2026.10.26，登录完成会自动保存 Cookie。以上版本与 1.3.0
+使用同一调试签名，可直接覆盖安装。
+
+- 推荐安装包：[VDL-1.3.5-arm64.apk](VDL-1.3.5-arm64.apk)（arm64 手机，约 64 MB）
+- 通用安装包：[VDL-1.3.5.apk](VDL-1.3.5.apk)（含 armeabi-v7a / x86_64，约 156 MB）
+- 需要登录或验证：Instagram 可在应用内登录；YouTube / X 受限内容请导入 cookies.txt。
+- VDL 账号与云端视频库需在构建时配置 Firebase（API Key / App ID / Project ID / Storage
+  Bucket）并部署 `cloud-backend`；未配置时账号页与云卡片会明确提示，下载功能不受影响。
+  配置步骤见 [android-app/README.md](android-app/README.md#配置真实后端账号--云端视频库)。
+
+### YouTube 提示“需要登录或验证”
+
+Google 会拦截应用内 WebView 登录 YouTube，需要在电脑浏览器导出 Cookie（无需安装扩展）：
+
+1. 在 Chrome 或 Edge 登录 YouTube，确认该视频能正常播放，然后**完全退出浏览器**。
+2. 在本项目根目录运行（PowerShell）：
+
+```powershell
+python export_cookies.py --browser chrome -o cookies.txt
+```
+
+Edge 用户把 `chrome` 换成 `edge`；Chrome 有多配置文件时可加 `--profile "Profile 1"`。
+
+3. 把生成的 `cookies.txt` 传到手机。
+4. 在 App 下载页点右上角齿轮（或“登录与账号”）进入设置，点击“导入 cookies.txt”，选中该文件。
+5. 返回下载页重新下载。
+
+脚本只导出 Instagram / YouTube / Google / X 相关 Cookie，不会上传数据。
+`cookies.txt` 等同于登录凭证，请勿分享，导入后可删除。
+
+如果出现 `Failed to decrypt with DPAPI`：这是 Chrome 127+ 的 App-Bound Encryption
+限制，完全退出浏览器也无法解决。可以改用：
+
+- **Firefox（推荐，无需扩展）**：安装并登录 YouTube，关闭 Firefox 后运行
+  `python export_cookies.py --browser firefox -o cookies.txt`。
+- **Chrome DevTools 转换（无需扩展/新浏览器）**：
+  1. Chrome 打开该 YouTube 视频，按 F12 → Network，刷新页面；
+  2. 右键一个 `youtube.com` 请求 → Copy → Copy as cURL (bash)，保存为 `curl.txt`；
+  3. 运行 `python cookies_from_header.py curl.txt -o cookies.txt`。
+     也可以只复制请求头里的 Cookie 值到 `cookie.txt`，再运行同一脚本。
+- 或使用浏览器扩展 **Get cookies.txt LOCALLY** 导出。
+
+如果 Chrome 本身能正常播放该视频，但换成上述方式后仍然失败，可先在电脑端直接用
+Firefox 的 Cookie 下载并传到手机：
+
+```powershell
+python main.py "https://youtube.com/shorts/hOMYrhDgxFA" --cookies-from-browser firefox
+```
+
+## 特性
+
+- 支持一次传入单个或多个链接：用空格、逗号、换行分隔均可；自动去重。
+- 自动识别 YouTube / Instagram，并校验、规范化链接。
+- 默认保存到 `./downloads`，可用 `-o/--output-dir` 或环境变量 `VDL_OUTPUT_DIR` 覆盖。
+- 实时显示百分比、已下载大小、速度与剩余时间；结束后输出逐项结果与汇总。
+- 无效链接、私密/已删除视频、登录验证、网络异常、缺少 ffmpeg 等都有明确提示。
+- 平台适配器 + 错误类型分层，新增平台或调整错误文案时改动集中、易于扩展。
+
+## 环境要求
+
+| 依赖 | 说明 |
+| --- | --- |
+| Python 3.9+ | 已在 Python 3.13 上验证 |
+| yt-dlp | 必需，负责实际解析与下载 |
+| ffmpeg | 强烈建议安装；下载高清视频时需要它合并视频轨与音频轨 |
+
+## 安装
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+安装 ffmpeg（Windows，任选一种）：
+
+```powershell
+winget install Gyan.FFmpeg
+# 或从 https://www.gyan.dev/ffmpeg/builds/ 下载后将 bin 目录加入 PATH
+```
+
+安装后重新打开终端，运行 `ffmpeg -version` 确认可用。
+
+## 运行
+
+```powershell
+# 单个 YouTube Shorts
+python main.py https://www.youtube.com/shorts/VIDEO_ID
+
+# 多个链接（混合平台）+ 自定义目录
+python main.py "https://www.youtube.com/shorts/VIDEO_ID https://www.instagram.com/reel/CODE/" -o D:\Videos
+
+# Instagram 需要登录的内容：读取本机 Chrome 的 Cookie
+python main.py https://www.instagram.com/reel/CODE/ --cookies-from-browser chrome
+
+# 等价写法
+python -m vdl https://youtu.be/VIDEO_ID
+```
+
+> 链接中含 `&` 等特殊字符时，PowerShell 中请用引号包裹。
+
+### 参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `链接...` | 一个或多个视频链接，必填 |
+| `-o, --output-dir 目录` | 保存目录，默认 `./downloads` |
+| `--cookies-from-browser 浏览器` | 从本机浏览器读取 Cookie：`chrome`、`edge`、`firefox`、`brave` 等 |
+| `--cookies 文件` | 使用 Netscape 格式的 `cookies.txt` |
+| `--no-progress` | 不显示实时进度，适合日志/定时任务 |
+| `-v, --verbose` | 输出 yt-dlp 详细日志与原始错误信息 |
+| `--version` | 查看版本 |
+
+环境变量 `VDL_OUTPUT_DIR` 可在未传 `-o` 时指定默认目录。
+
+## 输出示例
+
+```text
+保存目录：C:\Users\me\Downloads\videos
+待处理：2 个链接
+
+[1/2] YouTube Shorts
+      链接：https://www.youtube.com/shorts/jNQXAC9IVRw
+      100.0%  1.9 MB/1.9 MB  2.1 MB/s  剩余 00:00
+      完成：C:\Users\me\Downloads\videos\Me at the zoo [jNQXAC9IVRw].mp4（1.9 MB，3.2s）
+
+[2/2] Instagram Reel
+      链接：https://www.instagram.com/reel/CODE/
+      失败：该 Instagram 内容需要登录才能访问（可能是私密账号、敏感内容或链接已失效）。请先在浏览器登录 Instagram，然后使用 --cookies-from-browser chrome（或 edge/firefox）重试。
+
+--------------------------------------------------
+结果：成功 1 · 已存在 0 · 失败 1
+保存目录：C:\Users\me\Downloads\videos
+失败明细：
+  - https://www.instagram.com/reel/CODE/
+    该 Instagram 内容需要登录才能访问（可能是私密账号、敏感内容或链接已失效）。请先在浏览器登录 Instagram，然后使用 --cookies-from-browser chrome（或 edge/firefox）重试。
+总耗时：8.4s
+--------------------------------------------------
+```
+
+单个链接失败不会影响其余链接；已存在的文件默认跳过，不重复下载。
+
+## 错误处理与退出码
+
+| 情况 | 提示/行为 |
+| --- | --- |
+| 不是链接、平台不支持、缺少视频 ID | 在开始下载前列为“无效链接”，其余有效链接继续处理 |
+| Instagram 分享短链无法展开 | 提示改为复制浏览器地址栏中的 `/reel/` 或 `/p/` 链接 |
+| 需要登录、人机验证、私密内容 | 提示使用 `--cookies-from-browser` 或 `--cookies` |
+| 视频已删除、不可用、地区限制 | 明确说明原因并继续下一个链接 |
+| 网络超时、被限流（429） | 提示检查网络/代理或稍后重试 |
+| 缺少 ffmpeg、后处理失败 | 提示安装 ffmpeg 并确保在 PATH 中 |
+| `-v` | 额外打印 yt-dlp 原始日志和错误详情 |
+
+退出码：
+
+- `0`：全部成功（含“已存在，跳过”）
+- `1`：至少一个链接失败，或存在无效链接
+- `2`：没有有效链接、保存目录不可用、Cookie 文件不存在等配置问题
+- `130`：用户中断（Ctrl+C）
+
+## 项目结构
+
+```text
+main.py                 命令行入口
+vdl/
+  __init__.py           版本号
+  __main__.py           python -m vdl 入口
+  cli.py                参数解析、输出与结果汇总
+  links.py              链接拆分、规范化、去重、无效链接收集
+  platforms.py          平台适配器（YouTube / Instagram）与注册表
+  downloader.py         yt-dlp 封装、进度回调、文件定位、错误分类
+  errors.py             用户可见错误类型
+tests/
+  __init__.py
+  test_links.py         链接解析单元测试
+cloud-backend/          云视频库后端（Cloud Functions、规则、部署配置、集成测试）
+android-app/            原生 Android 应用（双 Tab、账号、云端视频库）
+requirements.txt
+```
+
+## 扩展新平台
+
+1. 在 `vdl/platforms.py` 中继承 `Platform`，实现 `matches()` 与 `parse()`；
+   如需下载前处理（展开短链等）可覆写 `prepare()`，平台专用 yt-dlp 参数放在
+   `extractor_opts()`。
+2. 把新实例加入文件末尾的 `PLATFORMS` 元组。
+3. 在 `tests/test_links.py` 补充该平台的链接样例。
+
+解析、去重、下载、进度、错误提示与汇总逻辑均由通用代码完成，无需改动。
+
+## 常见问题
+
+- **Instagram 私密账号/敏感内容**：yt-dlp 无法匿名访问。先在本机浏览器登录
+  Instagram，再用 `--cookies-from-browser chrome`。若提示 Cookie 数据库被占用，
+  请先完全退出浏览器再重试。也可以导出 `cookies.txt` 后用 `--cookies` 指定。
+- **YouTube 提示 “Sign in to confirm you're not a bot”**：通常是网络出口被判定异常。
+  登录 YouTube 后同样可用 `--cookies-from-browser chrome`；也可更换网络或代理。
+- **只有画面没有声音/下载报 ffmpeg 相关错误**：安装 ffmpeg 并确认 `ffmpeg -version`
+  可用；程序启动时若未检测到 ffmpeg 也会给出提示。
+- **某个链接一直失败**：加上 `-v` 查看 yt-dlp 原始错误；并先更新 yt-dlp：
+  `python -m pip install -U yt-dlp`（平台改版后通常需要更新提取器）。
+
+## 测试
+
+```powershell
+python -m unittest discover -s tests -t . -v
+```
+
+测试只覆盖链接识别与参数处理，不联网、不依赖 yt-dlp。
+
+## 使用提醒
+
+请仅下载你有权保存的内容，并遵守 Instagram、YouTube 的服务条款及当地法律。
+本工具不绕过平台的访问控制；需要登录的内容请使用你自己的账号 Cookie。
