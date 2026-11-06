@@ -41,7 +41,7 @@ SUPPORTED_BROWSERS = (
 
 _MEDIA_SUFFIXES = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi", ".flv", ".ts"}
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
-_FORMAT_ID_RE = re.compile(r"\.f\d+$")
+_FORMAT_ID_RE = re.compile(r"\.f[^.]+$")
 
 
 @dataclass
@@ -186,7 +186,7 @@ class VideoDownloader:
             raise DownloadFailedError("链接尚未解析为具体视频，无法下载。")
 
         started_at = time.monotonic()
-        state = {"title": "", "filename": "", "downloaded": False}
+        state = {"title": "", "filename": "", "final_filename": "", "downloaded": False}
         progress = _ProgressDisplay(self.show_progress, self.stream)
         pre_existing = _snapshot_media(self.output_dir)
 
@@ -200,7 +200,12 @@ class VideoDownloader:
                 state["filename"] = str(data["filename"])
             progress(data)
 
-        options = self._build_options(link, progress_hook)
+        def post_hook(filename: str) -> None:
+            # Progress hooks may identify an unmerged video/audio component.
+            # This hook runs after postprocessing and moving the final file.
+            state["final_filename"] = filename
+
+        options = self._build_options(link, progress_hook, post_hook)
 
         try:
             with yt_dlp.YoutubeDL(options) as ydl:
@@ -214,8 +219,15 @@ class VideoDownloader:
                 f"下载时发生未预期的错误：{detail or exc}", detail
             ) from exc
 
+        if not isinstance(info, dict):
+            raise DownloadFailedError("未获取到可下载的视频信息，请确认链接后重试。")
         elapsed = time.monotonic() - started_at
-        filepath = _locate_file(info, state["filename"], self.output_dir, link.video_id)
+        filepath = _locate_file(
+            info, state["filename"], self.output_dir, link.video_id,
+            final_filename=state["final_filename"],
+        )
+        if filepath is None:
+            raise DownloadFailedError("下载结束但未找到完整的视频文件，请重试。")
         title = _extract_title(info) or state["title"] or link.video_id
         status = "ok"
         if filepath is not None and not state["downloaded"]:
@@ -230,7 +242,8 @@ class VideoDownloader:
         )
 
     def _build_options(
-        self, link: VideoLink, progress_hook: Callable[[Dict], None]
+        self, link: VideoLink, progress_hook: Callable[[Dict], None],
+        post_hook: Callable[[str], None],
     ) -> Dict:
         options: Dict = {
             "paths": {"home": str(self.output_dir)},
@@ -241,6 +254,7 @@ class VideoDownloader:
             "noprogress": True,
             "logger": _YdlLogger(self.verbose, sys.stderr),
             "progress_hooks": [progress_hook],
+            "post_hooks": [post_hook],
             "format": "bv*+ba/b",
             "merge_output_format": "mp4",
             "windowsfilenames": os.name == "nt",
@@ -270,10 +284,10 @@ def _snapshot_media(directory: Path) -> Dict[Path, int]:
         for path in directory.iterdir():
             if path.is_file() and path.suffix.lower() in _MEDIA_SUFFIXES:
                 try:
-                    snapshot[path] = path.stat().st_mtime_ns
-                except OSError:
+                    snapshot[path.resolve()] = path.stat().st_mtime_ns
+                except (OSError, RuntimeError):
                     continue
-    except OSError:
+    except (OSError, RuntimeError):
         pass
     return snapshot
 
@@ -281,12 +295,13 @@ def _snapshot_media(directory: Path) -> Dict[Path, int]:
 def _is_unchanged(path: Path, snapshot: Dict[Path, int]) -> bool:
     try:
         return snapshot.get(path) == path.stat().st_mtime_ns
-    except OSError:
+    except (OSError, RuntimeError):
         return False
 
 
 def _locate_file(
-    info: object, hook_filename: str, output_dir: Path, video_id: str
+    info: object, hook_filename: str, output_dir: Path, video_id: str,
+    *, final_filename: str = "",
 ) -> Optional[Path]:
     """在 yt-dlp 返回值和进度回调中找出最终文件路径。"""
     candidates: List[Path] = []
@@ -298,6 +313,8 @@ def _locate_file(
         if path not in candidates:
             candidates.append(path)
 
+    # An explicit postprocessing result takes precedence over pre-merge metadata.
+    add(final_filename)
     if isinstance(info, dict):
         add(info.get("filepath"))
         add(info.get("_filename"))
@@ -313,25 +330,48 @@ def _locate_file(
             add(merged)
         add(hook_path)
 
+    try:
+        root = output_dir.resolve()
+    except (OSError, RuntimeError):
+        return None
+
+    def complete_media(path: Path) -> Optional[Path]:
+        try:
+            resolved = path.resolve()
+            if resolved.parent != root or resolved.suffix.lower() not in _MEDIA_SUFFIXES:
+                return None
+            if _FORMAT_ID_RE.search(resolved.stem):
+                return None
+            if resolved.is_file() and resolved.stat().st_size > 0:
+                return resolved
+        except (OSError, ValueError, RuntimeError):
+            pass
+        return None
+
     for path in candidates:
-        if path.is_file():
-            return path
-        if not path.is_absolute():
-            joined = output_dir / path
-            if joined.is_file():
-                return joined
+        for candidate in (path,) if path.is_absolute() else (path, output_dir / path):
+            completed = complete_media(candidate)
+            if completed is not None:
+                return completed
 
     # 兜底：合并后的文件名可能与回调中的临时文件名不同，按视频 ID 匹配。
-    if video_id and output_dir.is_dir():
-        matches = [
-            path
-            for path in output_dir.iterdir()
-            if path.is_file()
-            and path.suffix.lower() in _MEDIA_SUFFIXES
-            and video_id in path.name
-        ]
+    if video_id:
+        matches = []
+        try:
+            for path in output_dir.iterdir():
+                # IDs embedded in a title or a longer ID identify another video.
+                if not path.stem.endswith(f"[{video_id}]"):
+                    continue
+                completed = complete_media(path)
+                if completed is not None:
+                    try:
+                        matches.append((completed.stat().st_mtime_ns, completed))
+                    except OSError:
+                        continue
+        except OSError:
+            return None
         if matches:
-            return max(matches, key=lambda item: item.stat().st_mtime)
+            return max(matches, key=lambda item: item[0])[1]
     return None
 
 

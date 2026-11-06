@@ -68,9 +68,12 @@ class AccountActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!repository.isConfigured) return
-        if (repository.currentUser() == null) return
+        val expectedUid = repository.currentUser()?.uid ?: return
         lifecycleScope.launch {
-            when (val result = repository.refreshEmailVerification()) {
+            val result = repository.refreshEmailVerification()
+            // An older request's failure must not replace the new account's UI.
+            if (repository.currentUser()?.uid != expectedUid) return@launch
+            when (result) {
                 is AuthResult.Success -> render(result.value)
                 is AuthResult.Failure ->
                     if (result.error == AuthError.SessionExpired) {

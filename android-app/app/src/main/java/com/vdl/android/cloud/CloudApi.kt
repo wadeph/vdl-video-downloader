@@ -56,6 +56,14 @@ class CloudApi(context: Context) {
         .writeTimeout(60, TimeUnit.SECONDS)
         .build()
 
+    // These functions may run for 540 seconds while verifying all video bytes or
+    // deleting a whole library. Leave room for the response without extending
+    // normal API requests. Coroutine cancellation still closes either call.
+    private val longRunningHttpClient = httpClient.newBuilder()
+        .readTimeout(570, TimeUnit.SECONDS)
+        .callTimeout(570, TimeUnit.SECONDS)
+        .build()
+
     val isConfigured: Boolean
         get() = auth != null &&
             storage != null &&
@@ -201,7 +209,11 @@ class CloudApi(context: Context) {
         Log.i(TAG, "cloud call $name -> ${request.url}")
 
         try {
-            httpClient.newCall(request).execute().use { response ->
+            val client = when (name) {
+                "finalizeUpload", "deleteAccountCloudData" -> longRunningHttpClient
+                else -> httpClient
+            }
+            client.newCall(request).consumeCancellable { response ->
                 val body = response.body?.string().orEmpty()
                 requireUser(expectedUid)
                 if (!response.isSuccessful) {

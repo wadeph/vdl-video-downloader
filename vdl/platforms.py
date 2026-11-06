@@ -183,8 +183,9 @@ class InstagramPlatform(Platform):
         resolved = _follow_redirects(link.url)
         if resolved:
             try:
-                resolved_link = self.parse(urlparse(resolved), link.raw)
-            except InvalidLinkError:
+                parsed = urlparse(resolved)
+                resolved_link = self.parse(parsed, link.raw) if self.matches(parsed) else None
+            except (InvalidLinkError, ValueError):
                 resolved_link = None
             if resolved_link is not None and not resolved_link.needs_resolve:
                 return resolved_link

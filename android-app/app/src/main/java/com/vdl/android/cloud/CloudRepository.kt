@@ -235,8 +235,9 @@ class CloudRepository private constructor(
         val part = File.createTempFile(".cloud-", ".part", directory)
 
         val request = Request.Builder().url(media.url).get().build()
+        val transferContext = currentCoroutineContext()
         try {
-            httpClient.newCall(request).execute().use { response ->
+            httpClient.newCall(request).consumeCancellable { response ->
                 if (!response.isSuccessful) {
                     throw CloudException(CloudError.OFFLINE)
                 }
@@ -248,7 +249,7 @@ class CloudRepository private constructor(
                         val buffer = ByteArray(64 * 1024)
                         var written = 0L
                         while (true) {
-                            currentCoroutineContext().ensureActive()
+                            transferContext.ensureActive()
                             requireCurrent(current)
                             val read = input.read(buffer)
                             if (read <= 0) break

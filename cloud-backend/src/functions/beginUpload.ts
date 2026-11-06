@@ -39,6 +39,10 @@ export const beginUpload = onCall(async (request) => {
       if (existing.ownerUid !== uid) {
         throw new HttpsError("permission-denied", "无权访问该视频。");
       }
+      if ((existing.status === "available" || existing.status === "pending_upload") &&
+        (existing.sha256 !== input.sha256 || Number(existing.sizeBytes) !== input.sizeBytes)) {
+        throw new HttpsError("already-exists", "同一视频 ID 已存在不同的文件内容。");
+      }
       if (existing.status === "available") {
         return {
           videoId: input.videoId,
@@ -52,9 +56,6 @@ export const beginUpload = onCall(async (request) => {
       }
       if (existing.status !== "pending_upload") {
         throw new HttpsError("failed-precondition", "该视频当前不可上传。");
-      }
-      if (existing.sha256 !== input.sha256 || Number(existing.sizeBytes) !== input.sizeBytes) {
-        throw new HttpsError("already-exists", "同一视频 ID 已存在不同的文件内容。");
       }
 
       transaction.set(

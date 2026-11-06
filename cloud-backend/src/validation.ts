@@ -89,15 +89,13 @@ export function requiredInteger(
   max: number,
 ): number {
   const value = data[field];
-  const number = typeof value === "number" ? value : Number(value);
-  if (!Number.isFinite(number)) {
-    throw new HttpsError("invalid-argument", `缺少参数 ${field}。`);
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+    throw new HttpsError("invalid-argument", `参数 ${field} 必须是安全整数。`);
   }
-  const integer = Math.floor(number);
-  if (integer < min || integer > max) {
+  if (value < min || value > max) {
     throw new HttpsError("invalid-argument", `参数 ${field} 超出允许范围。`);
   }
-  return integer;
+  return value;
 }
 
 export function optionalInteger(
@@ -133,9 +131,13 @@ export function sanitizeFileName(raw: string): string {
     .replace(CONTROL_CHARS, "")
     .replace(INVALID_FILE_CHARS, "_")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 160);
-  return base || "video.mp4";
+    .trim();
+  if (!base) return "video.mp4";
+  if (base.length <= 160) return base;
+  // Keep the extension when shortening a normal long downloader filename.
+  const extension = extensionOf(base);
+  const suffix = Object.hasOwn(MEDIA_CONTENT_TYPES, extension) ? `.${extension}` : "";
+  return base.slice(0, 160 - suffix.length) + suffix;
 }
 
 export function extensionOf(fileName: string): string {
@@ -154,16 +156,16 @@ export function normalizeUpload(data: CallableData, maxFileBytes: number): Uploa
 
   const sizeBytes = requiredInteger(data, "sizeBytes", 1, maxFileBytes);
   const fileName = sanitizeFileName(requiredString(data, "fileName", 240));
-  let extension = extensionOf(fileName);
-  if (!MEDIA_CONTENT_TYPES[extension]) {
-    extension = "mp4";
+  const extension = extensionOf(fileName);
+  if (!Object.hasOwn(MEDIA_CONTENT_TYPES, extension)) {
+    throw new HttpsError("invalid-argument", "文件扩展名不是受支持的视频格式。");
   }
 
   const requestedType = optionalString(data, "contentType", 80).toLowerCase();
-  const contentType =
-    requestedType.startsWith("video/")
-      ? requestedType
-      : MEDIA_CONTENT_TYPES[extension];
+  const contentType = MEDIA_CONTENT_TYPES[extension];
+  if (requestedType && requestedType !== contentType) {
+    throw new HttpsError("invalid-argument", "视频内容类型与文件扩展名不一致。");
+  }
 
   const title = optionalString(data, "title", 200) || fileName.replace(/\.[^.]+$/, "");
   const creator = optionalString(data, "creator", 120);

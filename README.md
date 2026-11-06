@@ -228,7 +228,8 @@ requirements.txt
 python -m unittest discover -s tests -t . -v
 ```
 
-测试只覆盖链接识别与参数处理，不联网、不依赖 yt-dlp。
+测试覆盖链接识别、参数处理与下载结果文件定位，不联网；下载器测试需要先安装
+`requirements.txt` 中的 yt-dlp 依赖，实际网络提取过程由测试替身代替。
 
 ## 使用提醒
 
