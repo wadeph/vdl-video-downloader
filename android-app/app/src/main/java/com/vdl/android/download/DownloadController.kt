@@ -39,6 +39,7 @@ class DownloadController private constructor(context: Context) {
     private val engine = YtDlpEngine(appContext, repository, CookieStore(appContext))
     private val cloudRepository = CloudRepository.get(appContext)
     private val sessionStore = DownloadSessionStore(appContext)
+    private val sessionPersistence = DownloadSessionPersistence(sessionStore)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val _state = MutableStateFlow<DownloadUiState>(DownloadUiState.Idle)
@@ -48,8 +49,8 @@ class DownloadController private constructor(context: Context) {
     val completed: SharedFlow<Unit> = _completed.asSharedFlow()
 
     private sealed interface PersistOp {
-        data class Save(val session: DownloadSession) : PersistOp
-        data object Clear : PersistOp
+        data class Save(val attempt: DownloadAttempt, val session: DownloadSession) : PersistOp
+        data class Clear(val attempt: DownloadAttempt?) : PersistOp
     }
 
     private val persistOps = Channel<PersistOp>(Channel.UNLIMITED)
@@ -73,8 +74,8 @@ class DownloadController private constructor(context: Context) {
             for (operation in persistOps) {
                 runCatching {
                     when (operation) {
-                        is PersistOp.Save -> sessionStore.save(operation.session)
-                        PersistOp.Clear -> sessionStore.clear()
+                        is PersistOp.Save -> sessionPersistence.save(operation.attempt, operation.session)
+                        is PersistOp.Clear -> sessionPersistence.clear(operation.attempt)
                     }
                 }.onFailure {
                     Log.w(TAG, "could not persist download session", it)
@@ -117,7 +118,7 @@ class DownloadController private constructor(context: Context) {
         activeAttempt = null
         engine.cancel()
         job?.cancel()
-        enqueueClear()
+        enqueueClear(attempt)
         _state.value = DownloadUiState.Cancelled
         DownloadService.stop(appContext)
     }
@@ -132,7 +133,7 @@ class DownloadController private constructor(context: Context) {
         _state.value = DownloadUiState.Preparing
 
         // 必须在启动服务/下载前落盘，进程随后被回收时才能恢复中断状态。
-        runCatching { sessionStore.save(DownloadSession(url)) }
+        runCatching { sessionPersistence.begin(attempt, DownloadSession(url)) }
             .onFailure { Log.w(TAG, "could not save pending download", it) }
 
         runCatching { DownloadService.start(appContext) }
@@ -179,7 +180,7 @@ class DownloadController private constructor(context: Context) {
                 durationSeconds = info.durationSeconds,
             )
             attempt.publishIfLive(initial)
-            persist(DownloadSession(url, info.title, 0f))
+            persist(attempt, DownloadSession(url, info.title, 0f))
             attempt.ensureLive()
 
             val outcome = engine.download(url, info) { progress, etaSeconds ->
@@ -197,7 +198,7 @@ class DownloadController private constructor(context: Context) {
                     )
                     if (now - lastSavedAt >= 1_000L || normalized >= 100f) {
                         lastSavedAt = now
-                        persist(DownloadSession(url, info.title, normalized))
+                        persist(attempt, DownloadSession(url, info.title, normalized))
                     }
                 }
             }
@@ -251,7 +252,7 @@ class DownloadController private constructor(context: Context) {
         if (!attempt.isLive(activeAttempt)) return
         attempt.retire()
         activeAttempt = null
-        enqueueClear()
+        enqueueClear(attempt)
         _state.value = state
         DownloadService.stop(appContext)
         _completed.tryEmit(Unit)
@@ -261,7 +262,7 @@ class DownloadController private constructor(context: Context) {
         if (!attempt.isLive(activeAttempt)) return
         attempt.retire()
         activeAttempt = null
-        enqueueClear()
+        enqueueClear(attempt)
         _state.value = state
         DownloadService.stop(appContext)
     }
@@ -270,17 +271,17 @@ class DownloadController private constructor(context: Context) {
         if (!attempt.isLive(activeAttempt)) return
         attempt.retire()
         activeAttempt = null
-        enqueueClear()
+        enqueueClear(attempt)
         _state.value = DownloadUiState.Cancelled
         DownloadService.stop(appContext)
     }
 
-    private fun persist(session: DownloadSession) {
-        persistOps.trySend(PersistOp.Save(session))
+    private fun persist(attempt: DownloadAttempt, session: DownloadSession) {
+        persistOps.trySend(PersistOp.Save(attempt, session))
     }
 
-    private fun enqueueClear() {
-        persistOps.trySend(PersistOp.Clear)
+    private fun enqueueClear(attempt: DownloadAttempt? = null) {
+        persistOps.trySend(PersistOp.Clear(attempt))
     }
 
     private fun DownloadAttempt.ensureLive() {

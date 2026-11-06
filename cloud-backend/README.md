@@ -5,7 +5,7 @@ VDL 的私有云端视频库后端，与现有 Android 应用的 Firebase 账号
 - **Firebase Authentication**：沿用邮箱/密码账号、邮箱验证、密码重置与会话持久化。
 - **Cloud Firestore**：保存视频元数据、归属（uid）、对象路径、用量与配额。
 - **Cloud Storage for Firebase**：保存视频原文件与缩略图（私有对象，客户端不可直读）。
-- **Cloud Functions v2 (Node.js 20 / TypeScript)**：提供预约、确认、列表、播放签名、删除、
+- **Cloud Functions v2 (Node.js 22 / TypeScript)**：提供预约、确认、列表、播放签名、删除、
   用量查询和账号云端数据清理 API；所有操作在服务端校验 `request.auth.uid`。
 - **Android WorkManager**：客户端后台排队上传；Firebase Storage SDK 使用 resumable upload。
 
@@ -57,13 +57,14 @@ cloud-backend/
 | `ownerUid` | string | 归属用户；服务端每次操作都与登录 uid 比对 |
 | `videoId` | string | 32 位十六进制内容 ID |
 | `sha256` | string | 完整文件哈希，`finalizeUpload` 校验 |
+| `verifiedSha256`, `storageGeneration` | string | 后端实际流式计算通过的哈希与对应的不可变对象版本 |
 | `status` | string | `pending_upload` / `available` / `deleting` |
 | `fileName` | string | 原始下载文件名，用于本机副本命名 |
 | `title`, `creator`, `platform` | string | 视频展示信息 |
 | `durationSeconds` | number | 时长 |
 | `webpageUrl`, `sourceId` | string | 平台原链接与平台内 ID |
 | `sizeBytes` | number | 预约与对象大小，Storage 规则要求写入大小一致 |
-| `contentType` | string | `video/*` |
+| `contentType` | string | 与受支持扩展名匹配的规范视频 MIME 类型 |
 | `storagePath` | string | `users/{uid}/videos/{videoId}/original.<ext>` |
 | `thumbnailPath` | string? | `users/{uid}/thumbnails/{videoId}`（contentType `image/jpeg`） |
 | `maxThumbnailBytes` | number | 预约时保存的缩略图大小上限，供 Storage 规则校验 |
@@ -122,9 +123,12 @@ Body `{"data": ...}`，Header `Authorization: Bearer <ID token>`），不依赖 
 webpageUrl, sourceId, sizeBytes, contentType, downloadedAt`
 
 - 校验 `videoId == sha256[0..32]`、文件类型、大小、URL 和配额。
+- 数值参数必须是 JSON 安全整数；不接受字符串、布尔值、数组或小数。
+  扩展名必须受支持，显式传入的 MIME 类型必须与扩展名匹配。
 - 事务内 `reservedBytes += sizeBytes`，创建/复用 `pending_upload` 文档。
 - 同一 `videoId` 且大小/哈希一致时直接复用预约；已 `available` 时返回
   `alreadyAvailable=true`。
+- 已完成的记录也必须匹配完整 SHA-256 和大小；只匹配 ID 前缀不能误报备份成功。
 - 返回 `uploadPath`、`thumbnailPath`、`usage`、`limits`。
 - 配额不足返回 `resource-exhausted`；超过单文件限制返回 `invalid-argument`。
 
@@ -133,6 +137,9 @@ webpageUrl, sourceId, sizeBytes, contentType, downloadedAt`
 请求：`videoId`
 
 - Admin SDK 读取对象元数据，校验 `size == sizeBytes` 且 `customMetadata.sha256 == sha256`。
+- 后端按对象 generation 流式读取实际文件并计算 SHA-256，不能依赖上传者提供的哈希元数据。
+  内存只保留当前数据块，不会一次性加载整个视频；确认前再次检查对象版本和预约的创建身份。
+  已验证的相同版本重试不会重复读取整个文件；旧记录在再次确认时会补充真实校验结果。
 - 校验缩略图存在、类型为 `image/*`、大小不超过限制。
 - 事务内把预约转为已用：`reservedBytes -= size; usedBytes += size`，状态改为 `available`。
 - 重复调用幂等，不会重复计数。
@@ -149,6 +156,7 @@ webpageUrl, sourceId, sizeBytes, contentType, downloadedAt`
 ### `getMediaUrl`
 
 请求：`videoId`。校验归属与 `available` 后签发短期只读 URL（默认 60 分钟）。
+新确认视频的生产播放 URL 绑定已验证的 generation，不能读到后来替换的同路径内容。
 本地模拟器返回 Storage Emulator token URL；生产环境使用 V4 签名 URL。
 用户传入别人的 `videoId` 时只会查询自己路径下的文档，返回 `not-found`。
 
@@ -204,7 +212,7 @@ Storage 管理密钥。
 
 ## 本地开发与集成测试
 
-前置：JDK 21、Node.js 20/22、Firebase CLI。
+前置：JDK 21、Node.js 22、Firebase CLI。
 
 ```powershell
 cd cloud-backend
@@ -224,6 +232,7 @@ npm run test:integration
 - 预约 → 上传 → 完整性确认 → 列表 → 播放 URL 拉取真实字节；
 - 错误大小的上传被 Storage 规则拒绝；
 - 重复 `beginUpload` / `finalizeUpload` 不重复计配额；
+- 已完成 ID 的完整哈希/大小冲突被拒绝；伪造 SHA 元数据但字节不同的同大小文件不能确认；
 - 两个用户隔离：B 的列表为空，B 调用 A 的播放/删除返回 `not-found`，
   B 无法写入 A 的 Storage 路径，双方都无法直读 Firestore；
 - 超出单文件限制与配额；
@@ -260,8 +269,12 @@ Android 模拟器联调时，模拟器通过 `10.0.2.2` 访问宿主机；`local
    firebase deploy --only firestore:rules,firestore:indexes,storage,functions
    ```
 
-   `firebase.json` 已配置 Functions（`nodejs20`，`us-central1`）、Firestore 规则/索引、
+   `firebase.json` 已配置 Functions（`nodejs22`，`us-central1`）、Firestore 规则/索引、
    Storage 规则；`predeploy` 会自动构建 TypeScript。
+
+   Node.js 20 已于 2026-10-30 停止接受新部署，运行时与 `package.json` 的 engines 均使用 22。
+   部署包显式排除本地 `.env*`、日志、依赖目录及测试文件；构建后的 `lib/` 保留用于运行。
+   [Google Cloud 运行时支持时间表](https://docs.cloud.google.com/functions/docs/runtime-support)。
 
 7. 确认 `config/limits` 已生成（第一次调用 API 会自动写入），或在控制台按上面的
    JSON 修改。若修改 `maxFileBytes` / `userQuotaBytes`，无需重新部署。
@@ -303,7 +316,7 @@ Android 模拟器联调时，模拟器通过 `10.0.2.2` 访问宿主机；`local
 
 **已在本地模拟器验证**
 
-- `npm run test:unit`：6 项分页游标/参数/文件名/近期认证测试通过。
+- `npm run test:unit`：11 项流式完整性、数值/类型校验、分页游标、文件名及近期认证测试通过。
 - `npm run test:integration` 在 Auth / Firestore / Storage / Functions 官方模拟器通过：
   预约→上传→完整性确认→列表→播放 URL 拉取真实字节；错误大小被 Storage 规则拒绝；
   重复 begin/finalize 不重复计配额；两个用户隔离（B 列表为空、B 调播放返回 not-found、
@@ -331,6 +344,8 @@ Android 模拟器联调时，模拟器通过 `10.0.2.2` 访问宿主机；`local
   从未再访问的旧对象需由管理员单独迁移/撤销 token。
 - `getLibrary` 单次最多返回 `libraryPageSize` 条（默认 300），客户端通过 `nextCursor` 继续拉取。
 - 定时清理需要 Blaze 计划；未部署定时函数时，未完成预约会占用配额直到手动清理。
+- 首次确认会在云端读取一遍视频以计算实际 SHA-256，会增加对象读取与函数运行时间。
+  `finalizeUpload` 使用 256 MiB 内存、最长 540 秒；应与对象存储就近部署并验证最大文件的耗时。
 - 安全删除使用对象 generation 与生产环境原子的 `ifGenerationMatch` 条件。
   Firebase Storage 模拟器的 DELETE 路由会忽略这些查询条件；测试通过显式 generation
   预检查验证已替换对象不被删除，但不能代替生产环境对原子前置条件竞态的验证。

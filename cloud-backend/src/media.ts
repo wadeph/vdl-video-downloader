@@ -36,8 +36,12 @@ export function downloadTokenUrl(path: string, token: string): string {
   return `https://firebasestorage.googleapis.com/v0/b/${storageBucketName}/o/${encodedPath}?alt=media&token=${token}`;
 }
 
-export async function signedReadUrl(path: string, ttlMinutes: number): Promise<string> {
-  const file = bucket.file(path);
+export async function signedReadUrl(
+  path: string,
+  ttlMinutes: number,
+  generation?: string,
+): Promise<string> {
+  const file = bucket.file(path, generation ? { generation } : undefined);
   if (isEmulator) {
     const token = await ensureDownloadToken(file);
     return downloadTokenUrl(path, token);

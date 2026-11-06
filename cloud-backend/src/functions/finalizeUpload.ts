@@ -3,6 +3,7 @@ import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { getLimits } from "../config";
 import { callableData, requireUid } from "../errors";
 import { bucket, db } from "../firebase";
+import { verifySha256 } from "../integrity";
 import { accountDeletionPath, readUsage, usageDocumentPath, videoDocumentPath } from "../usage";
 import { normalizeVideoId } from "../validation";
 
@@ -11,7 +12,7 @@ import { normalizeVideoId } from "../validation";
  * 确认完整后才把状态改为 available 并在同一事务中结算配额。
  * 重复调用是幂等的，不会重复计入用量。
  */
-export const finalizeUpload = onCall(async (request) => {
+export const finalizeUpload = onCall({ timeoutSeconds: 540, memory: "256MiB" }, async (request) => {
   const uid = requireUid(request);
   const data = callableData(request);
   const videoId = normalizeVideoId(data);
@@ -44,6 +45,32 @@ export const finalizeUpload = onCall(async (request) => {
   }
   if (!storedSha || storedSha !== video.sha256) {
     throw new HttpsError("failed-precondition", "云端文件校验失败。");
+  }
+  if (metadata.contentType !== video.contentType) {
+    throw new HttpsError("failed-precondition", "云端文件类型与记录不一致。");
+  }
+  const storageGeneration = String(metadata.generation ?? "");
+  if (!/^\d+$/.test(storageGeneration)) {
+    throw new HttpsError("failed-precondition", "云端文件版本缺失。");
+  }
+  // Custom SHA metadata is supplied by the uploader, so it cannot prove that
+  // stored bytes are correct. Verify the exact immutable generation once.
+  if (video.verifiedSha256 !== video.sha256 || video.storageGeneration !== storageGeneration) {
+    try {
+      const version = bucket.file(file.name, { generation: storageGeneration });
+      await verifySha256(version.createReadStream(), storedSize, String(video.sha256));
+    } catch (error) {
+      if (error instanceof HttpsError) throw error;
+      if ([404, 412].includes(Number((error as { code?: unknown }).code))) {
+        throw new HttpsError("failed-precondition", "云端文件已变更，请重试。");
+      }
+      throw new HttpsError("unavailable", "暂时无法校验云端文件，请稍后重试。");
+    }
+  }
+  const [latestMetadata] = await file.getMetadata().catch(() => [undefined]);
+  if (!latestMetadata || String(latestMetadata.generation) !== storageGeneration ||
+    Number(latestMetadata.size) !== storedSize || latestMetadata.contentType !== video.contentType) {
+    throw new HttpsError("failed-precondition", "云端文件已变更，请重试。");
   }
 
   let thumbnailPath: string | null = null;
@@ -80,8 +107,20 @@ export const finalizeUpload = onCall(async (request) => {
     if (current.ownerUid !== uid) {
       throw new HttpsError("permission-denied", "无权访问该视频。");
     }
+    // A delayed request must never confirm a newly created reservation with the
+    // same document ID, or metadata changed while the file was being verified.
+    if (!snapshot.createTime || !currentSnapshot.createTime ||
+      !snapshot.createTime.isEqual(currentSnapshot.createTime) ||
+      current.storagePath !== video.storagePath || current.sha256 !== video.sha256 ||
+      Number(current.sizeBytes) !== storedSize || current.contentType !== video.contentType) {
+      throw new HttpsError("failed-precondition", "上传记录已变更，请重试。");
+    }
 
     if (current.status === "available") {
+      transaction.set(videoRef, {
+        storageGeneration,
+        verifiedSha256: video.sha256,
+      }, { merge: true });
       if (thumbnailPath && !current.thumbnailPath) {
         transaction.set(
           videoRef,
@@ -104,10 +143,6 @@ export const finalizeUpload = onCall(async (request) => {
     // Deletion may have claimed this record while object metadata was inspected.
     if (current.status !== "pending_upload") {
       throw new HttpsError("failed-precondition", "该视频当前无法确认上传。");
-    }
-    if (current.storagePath !== video.storagePath || current.sha256 !== video.sha256 ||
-      Number(current.sizeBytes) !== storedSize) {
-      throw new HttpsError("failed-precondition", "上传记录已变更，请重试。");
     }
 
     const usageRef = db.doc(usageDocumentPath(uid));
@@ -132,6 +167,8 @@ export const finalizeUpload = onCall(async (request) => {
       videoRef,
       {
         status: "available",
+        storageGeneration,
+        verifiedSha256: video.sha256,
         sizeBytes,
         thumbnailPath,
         thumbnailToken,

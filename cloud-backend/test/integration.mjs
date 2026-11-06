@@ -227,6 +227,16 @@ async function main() {
 
   const finalized = await call(userA, "finalizeUpload", { videoId: first.videoId });
   assert.equal(finalized.status, "available");
+  const verifiedFirst = (await adminDb.doc(`users/${uidA}/videos/${first.videoId}`).get()).data();
+  assert.equal(verifiedFirst.verifiedSha256, first.sha256);
+  assert.ok(verifiedFirst.storageGeneration);
+
+  // Reusing an available ID must still match the full hash and byte count.
+  const mismatchedSha = first.sha256.slice(0, 32) +
+    (first.sha256.slice(32) === "0".repeat(32) ? "1" : "0").repeat(32);
+  await expectError(call(userA, "beginUpload", { ...first.input(uidA), sha256: mismatchedSha }), "already-exists");
+  await expectError(call(userA, "beginUpload", { ...first.input(uidA), sizeBytes: first.bytes.length + 1 }), "already-exists");
+  assert.equal((await call(userA, "beginUpload", first.input(uidA))).alreadyAvailable, true);
 
   // Available media is immutable: a thumbnail cannot be replaced after confirmation.
   await expectError(uploadThumbnail(userA, begin1), "storage/unauthorized");
@@ -310,6 +320,26 @@ async function main() {
   const usageTwo = await adminUsage(uidA);
   assert.equal(usageTwo.usedBytes, first.bytes.length + second.bytes.length);
   assert.equal(usageTwo.reservedBytes, 0);
+
+  // Forged custom SHA metadata cannot bless different bytes of the same size.
+  const forged = makeVideo(13);
+  const beginForged = await call(userA, "beginUpload", forged.input(uidA));
+  const alteredBytes = Buffer.from(forged.bytes);
+  alteredBytes[alteredBytes.length - 1] ^= 1;
+  await uploadVideo(userA, uidA, beginForged, alteredBytes, forged.sha256);
+  await expectError(call(userA, "finalizeUpload", { videoId: forged.videoId }), "failed-precondition");
+  const forgedRef = adminDb.doc(`users/${uidA}/videos/${forged.videoId}`);
+  assert.equal((await forgedRef.get()).data().status, "pending_upload");
+  assert.equal((await adminUsage(uidA)).usedBytes, usageTwo.usedBytes);
+  assert.equal((await adminUsage(uidA)).reservedBytes, forged.bytes.length);
+  // Correcting the object then retrying succeeds and is still idempotent.
+  await uploadVideo(userA, uidA, beginForged, forged.bytes, forged.sha256);
+  await call(userA, "finalizeUpload", { videoId: forged.videoId });
+  await call(userA, "finalizeUpload", { videoId: forged.videoId });
+  assert.equal((await adminUsage(uidA)).usedBytes, usageTwo.usedBytes + forged.bytes.length);
+  assert.equal((await adminUsage(uidA)).reservedBytes, 0);
+  assert.equal((await forgedRef.get()).data().verifiedSha256, forged.sha256);
+  await call(userA, "deleteVideo", { videoId: forged.videoId });
 
   // 6. 配额与单文件大小限制
   await adminDb.doc("config/limits").set({

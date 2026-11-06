@@ -28,9 +28,7 @@ class AuthRepository private constructor(
     private val store: AccountStore,
 ) {
 
-    /** 本地记录的最近一次成功重新验证时间，避免依赖可能滞后的 SDK 元数据。 */
-    @Volatile
-    private var lastReauthAt = 0L
+    private val sessionPolicy = AuthSessionPolicy(currentUid = { auth?.currentUser?.uid })
 
     val isConfigured: Boolean
         get() = auth != null
@@ -68,7 +66,7 @@ class AuthRepository private constructor(
         } ?: return AuthResult.Failure(AuthError.Unknown)
 
         val snapshot = user.toSnapshot()
-        lastReauthAt = 0L
+        sessionPolicy.clear()
         store.onAuthStateChanged(snapshot)
         sendVerificationBestEffort(user)
         syncProfileBestEffort(snapshot)
@@ -86,7 +84,7 @@ class AuthRepository private constructor(
         } ?: return AuthResult.Failure(AuthError.Unknown)
 
         val snapshot = user.toSnapshot()
-        lastReauthAt = 0L
+        sessionPolicy.clear()
         store.onAuthStateChanged(snapshot)
         syncProfileBestEffort(snapshot)
         return AuthResult.Success(snapshot)
@@ -103,7 +101,7 @@ class AuthRepository private constructor(
             throw cancelled
         } catch (throwable: Throwable) {
             if (isSessionInvalid(throwable)) {
-                signOutLocally()
+                signOutLocally(user.uid)
                 AuthResult.Failure(AuthError.SessionExpired)
             } else {
                 AuthResult.Failure(AuthErrorMapper.fromException(throwable))
@@ -122,7 +120,7 @@ class AuthRepository private constructor(
             throw cancelled
         } catch (throwable: Throwable) {
             if (isSessionInvalid(throwable)) {
-                signOutLocally()
+                signOutLocally(user.uid)
                 return AuthResult.Failure(AuthError.SessionExpired)
             }
             return AuthResult.Failure(AuthErrorMapper.fromException(throwable))
@@ -160,7 +158,7 @@ class AuthRepository private constructor(
     }
 
     fun signOut() {
-        lastReauthAt = 0L
+        sessionPolicy.clear()
         store.clear()
         auth?.signOut()
     }
@@ -173,13 +171,15 @@ class AuthRepository private constructor(
             ?: return AuthResult.Failure(AuthError.SessionExpired)
         return try {
             user.reauthenticate(EmailAuthProvider.getCredential(email, password)).await()
-            lastReauthAt = System.currentTimeMillis()
+            if (!sessionPolicy.recordReauthentication(user.uid)) {
+                return AuthResult.Failure(AuthError.SessionExpired)
+            }
             AuthResult.Success(Unit)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (throwable: Throwable) {
             if (isSessionInvalid(throwable)) {
-                signOutLocally()
+                signOutLocally(user.uid)
                 AuthResult.Failure(AuthError.SessionExpired)
             } else {
                 AuthResult.Failure(AuthErrorMapper.fromException(throwable))
@@ -250,9 +250,7 @@ class AuthRepository private constructor(
 
     private fun requiresRecentLogin(user: FirebaseUser): Boolean {
         val serverSignIn = user.metadata?.lastSignInTimestamp ?: 0L
-        val lastAuth = maxOf(lastReauthAt, serverSignIn)
-        return lastAuth <= 0L ||
-            System.currentTimeMillis() - lastAuth > RECENT_AUTH_WINDOW_MS
+        return sessionPolicy.requiresRecentLogin(user.uid, serverSignIn)
     }
 
     /** 账号被删除/停用或令牌失效：本地退出，让界面回到未登录状态。 */
@@ -264,10 +262,11 @@ class AuthRepository private constructor(
             code == "ERROR_INVALID_USER_TOKEN"
     }
 
-    private fun signOutLocally() {
-        lastReauthAt = 0L
-        store.clear()
-        auth?.signOut()
+    private fun signOutLocally(expectedUid: String) {
+        sessionPolicy.invalidateIfCurrent(expectedUid) {
+            store.clear()
+            auth?.signOut()
+        }
     }
 
     private fun FirebaseUser.toSnapshot(): AuthUser = AuthUser(
@@ -278,7 +277,6 @@ class AuthRepository private constructor(
 
     companion object {
         private const val PROFILE_TIMEOUT_MS = 5_000L
-        private const val RECENT_AUTH_WINDOW_MS = 5 * 60 * 1000L
 
         @Volatile
         private var instance: AuthRepository? = null
