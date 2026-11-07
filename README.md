@@ -24,10 +24,12 @@ Cloud Functions，代码与部署说明见 [cloud-backend/README.md](cloud-backe
 验证”的问题：内置 yt-dlp 升级到 2026.10.26，登录完成会自动保存 Cookie。1.3.6 是
 2026-11-06 代码审查后的修复版：下载恢复状态按下载尝试隔离、云端请求可随协程/任务取消、
 账号请求不再影响其他账号、云端完成时校验实际存储字节的哈希，CLI 仅在确认视频文件完整时
-判定成功；云端后端运行时改为 Node.js 22。以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
+判定成功；云端后端运行时改为 Node.js 22。1.3.7 修复 X（Twitter）视频下载失败被误报为
+网络错误的问题：失效的 X Cookie 会自动退回匿名请求重试，网络类失败会改用 IPv4 再试一次，
+401/403 现在明确提示登录或 Cookie 失效。以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
 
-- 推荐安装包：[VDL-1.3.6-arm64.apk](VDL-1.3.6-arm64.apk)（arm64 手机，约 64 MB）
-- 通用安装包：[VDL-1.3.6.apk](VDL-1.3.6.apk)（含 armeabi-v7a / x86_64，约 156 MB）
+- 推荐安装包：[VDL-1.3.7-arm64.apk](VDL-1.3.7-arm64.apk)（arm64 手机，约 64 MB）
+- 通用安装包：[VDL-1.3.7.apk](VDL-1.3.7.apk)（含 armeabi-v7a / x86_64，约 156 MB）
 - 需要登录或验证：Instagram 可在应用内登录；YouTube / X 受限内容请导入 cookies.txt。
 - VDL 账号与云端视频库需在构建时配置 Firebase（API Key / App ID / Project ID / Storage
   Bucket）并部署 `cloud-backend`；未配置时账号页与云卡片会明确提示，下载功能不受影响。

@@ -14,15 +14,17 @@ Firestore + Cloud Functions；后端代码见 [`cloud-backend`](../cloud-backend
 1.3.5 修复应用内登录 Instagram 后仍提示“需要登录或验证”的问题：内置 yt-dlp 升级到
 2026.10.26，并在登录完成后自动保存 Cookie。1.3.6 修复下载恢复状态串扰、云请求无法随
 任务取消、旧账号请求影响新账号、云端完成时未校验实际存储字节等问题；CLI 仅在确认视频
-文件完整时判定成功，后端运行时改为 Node.js 22。
+文件完整时判定成功，后端运行时改为 Node.js 22。1.3.7 修复 X 视频下载失败却提示网络错误的
+问题：失效的 X Cookie 会先退回匿名请求重试，网络类失败会用 IPv4 再试一次，401/403 改为
+明确提示登录或 Cookie 失效。
 以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
 
 ## 安装包
 
 | 文件 | 适用设备 | 大小 |
 | --- | --- | --- |
-| [`VDL-1.3.6-arm64.apk`](../VDL-1.3.6-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 64 MB |
-| [`VDL-1.3.6.apk`](../VDL-1.3.6.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
+| [`VDL-1.3.7-arm64.apk`](../VDL-1.3.7-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 64 MB |
+| [`VDL-1.3.7.apk`](../VDL-1.3.7.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
 
 系统要求：Android 8.0（API 26）及以上。
 
@@ -36,8 +38,8 @@ APK 为 debug 签名，可直接侧载安装：
 
 SHA-256：
 
-- arm64：`A652E54C9ECEC67B1EA0B8C8FF28E91328274DF6B8B686DAADA2A0E7D23B836A`
-- 通用：`49AB6D62DC1B3143E1BF8249DD807E8D8783C64FB98C60B054F5CAE88F06CBCF`
+- arm64：`73CFC0E7C13554B4C522CF983B101438BBEE01FE15CD273C9288A0ACF1A203F0`
+- 通用：`1EFA412EDD475DC481F23BE95DE3927C90D0C3212CBF72A76D31A31ABFFEFBCD`
 
 > 这两个安装包**未内置 Firebase 配置**，账号页会显示“认证服务未配置”，
 > 视频库的云卡片会显示“云服务未配置”。按“配置真实后端”补齐配置并重新构建后，
