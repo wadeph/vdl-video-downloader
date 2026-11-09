@@ -1,6 +1,7 @@
 import { FieldPath, FieldValue } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions";
+import { getLimits } from "./config";
 import { db } from "./firebase";
 import { videoDocumentPath } from "./usage";
 
@@ -229,16 +230,20 @@ async function fanOutToFollowers(
   postId: string,
   payload: Record<string, unknown>,
 ): Promise<void> {
-  let written = 0;
-  await forEachFollow(
+  const limits = await getLimits();
+  const followers = await collectCounterparts(
     "followeeUid",
     ownerUid,
-    async (followerUid) => {
-      await db.doc(feedDocumentPath(followerUid, postId)).set(payload, { merge: true });
-      written += 1;
-    },
+    limits.maxFeedFanout,
   );
-  logger.info(`shared ${postId} to ${written} followers`);
+  for (const chunk of chunkWrites(followers)) {
+    const batch = db.batch();
+    chunk.forEach((followerUid) => {
+      batch.set(db.doc(feedDocumentPath(followerUid, postId)), payload, { merge: true });
+    });
+    await batch.commit();
+  }
+  logger.info(`shared ${postId} to ${followers.length} followers`);
 }
 
 /** 删除自己的动态，并清理所有关注者 feed 中的副本。 */
@@ -247,9 +252,15 @@ export async function removePublishedPost(uid: string, postId: string): Promise<
   const snapshot = await postRef.get();
   if (!snapshot.exists) return false;
   await postRef.delete();
-  await forEachFollow("followeeUid", uid, async (followerUid) => {
-    await db.doc(feedDocumentPath(followerUid, postId)).delete().catch(() => undefined);
-  });
+  const limits = await getLimits();
+  const followers = await collectCounterparts("followeeUid", uid, limits.maxFeedFanout);
+  for (const chunk of chunkWrites(followers)) {
+    const batch = db.batch();
+    chunk.forEach((followerUid) => {
+      batch.delete(db.doc(feedDocumentPath(followerUid, postId)));
+    });
+    await batch.commit();
+  }
   await db.doc(profilePath(uid)).set(
     { postsCount: FieldValue.increment(-1), updatedAt: FieldValue.serverTimestamp() },
     { merge: true },
@@ -327,35 +338,36 @@ async function deleteCollection(path: string): Promise<void> {
 }
 
 /**
- * 按页遍历关注关系，逐条回调。每页 500，写入由回调自行处理，
- * 避免一次事务或批量写超出 Firestore 限制。
+ * 分页收集关注关系中的对端 uid，最多 [limit] 个。
+ * 读写分离后可按批提交，避免逐个 await 让 fan-out 超时。
  */
-async function forEachFollow(
+async function collectCounterparts(
   field: "followerUid" | "followeeUid",
   uid: string,
-  handler: (counterpartUid: string) => Promise<void>,
-): Promise<void> {
+  limit: number,
+): Promise<string[]> {
+  const counterparts: string[] = [];
   let cursor: string | null = null;
-  while (true) {
+  while (counterparts.length < limit) {
+    const size = Math.min(FOLLOW_PAGE_SIZE, limit - counterparts.length);
     let query = db.collection("follows")
       .where(field, "==", uid)
       .orderBy(FieldPath.documentId())
-      .limit(FOLLOW_PAGE_SIZE);
+      .limit(size);
     if (cursor) query = query.startAfter(cursor);
     const page = await query.get();
-    if (page.empty) return;
-    const ids: string[] = [];
+    if (page.empty) break;
     for (const document of page.docs) {
-      ids.push(document.id);
-      const counterpart = field === "followeeUid"
-        ? String(document.data().followerUid ?? "")
-        : String(document.data().followeeUid ?? "");
-      if (counterpart) await handler(counterpart);
+      const value = field === "followeeUid"
+        ? document.data().followerUid
+        : document.data().followeeUid;
+      if (typeof value === "string" && value) counterparts.push(value);
     }
-    if (page.docs.length < FOLLOW_PAGE_SIZE) return;
-    cursor = ids[ids.length - 1] ?? null;
-    if (!cursor) return;
+    if (page.docs.length < size) break;
+    cursor = page.docs[page.docs.length - 1]?.id ?? null;
+    if (!cursor) break;
   }
+  return counterparts;
 }
 
 /** 供测试与批量场景使用：按批次写 feed 副本。 */
