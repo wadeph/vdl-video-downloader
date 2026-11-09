@@ -14,6 +14,15 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 社交数据（账号名预约、关注关系、动态）同样只经后端函数访问。
+    match /handles/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /follows/{document=**} {
+      allow read, write: if false;
+    }
+
     match /config/{document=**} {
       allow read, write: if false;
     }

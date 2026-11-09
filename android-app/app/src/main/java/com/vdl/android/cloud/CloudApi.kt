@@ -10,6 +10,14 @@ import com.google.firebase.storage.StorageReference
 import com.vdl.android.BuildConfig
 import com.vdl.android.auth.FirebaseConfig
 import com.vdl.android.auth.FirebaseInitializer
+import com.vdl.android.data.FeedCursor
+import com.vdl.android.data.FeedPage
+import com.vdl.android.data.FeedPost
+import com.vdl.android.data.FollowCursor
+import com.vdl.android.data.FollowState
+import com.vdl.android.data.SocialPage
+import com.vdl.android.data.SocialProfile
+import com.vdl.android.data.SocialUser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
@@ -165,6 +173,141 @@ class CloudApi(context: Context) {
         return data.long("deletedVideos").toInt()
     }
 
+    // ---- 社交：公开资料、关注关系与关注动态 ----
+
+    suspend fun setProfile(
+        expectedUid: String,
+        handle: String,
+        displayName: String,
+        bio: String,
+        shareToFollowers: Boolean,
+    ): SocialProfile {
+        val data = call(
+            "setProfile",
+            expectedUid,
+            mapOf(
+                "handle" to handle,
+                "displayName" to displayName,
+                "bio" to bio,
+                "shareToFollowers" to shareToFollowers,
+            ),
+        )
+        return data.toSocialProfile(
+            uid = expectedUid,
+            isSelf = true,
+            isFollowing = false,
+        )
+    }
+
+    suspend fun getUserProfile(
+        expectedUid: String,
+        targetUid: String? = null,
+        handle: String? = null,
+    ): SocialProfile {
+        val payload = buildMap<String, Any> {
+            if (!targetUid.isNullOrBlank()) put("uid", targetUid)
+            if (!handle.isNullOrBlank()) put("handle", handle)
+        }
+        val data = call("getUserProfile", expectedUid, payload)
+        return data.toSocialProfile(
+            uid = data.string("uid"),
+            isSelf = data.boolean("isSelf"),
+            isFollowing = data.boolean("isFollowing"),
+        )
+    }
+
+    suspend fun searchUsers(query: String, expectedUid: String): List<SocialUser> {
+        val data = call("searchUsers", expectedUid, mapOf("query" to query))
+        return data.list("users").mapNotNull { raw ->
+            (raw as? Map<*, *>)?.toSocialUser()
+        }
+    }
+
+    suspend fun follow(targetUid: String, expectedUid: String): FollowState =
+        call("follow", expectedUid, mapOf("uid" to targetUid)).toFollowState()
+
+    suspend fun unfollow(targetUid: String, expectedUid: String): FollowState =
+        call("unfollow", expectedUid, mapOf("uid" to targetUid)).toFollowState()
+
+    suspend fun getFeed(expectedUid: String, cursor: FeedCursor?): FeedPage {
+        val payload = cursor?.let {
+            mapOf(
+                "cursor" to mapOf(
+                    "sharedAt" to it.sharedAt,
+                    "postId" to it.postId,
+                ),
+            )
+        } ?: emptyMap()
+        val data = call("getFeed", expectedUid, payload)
+        val posts = data.list("posts").mapNotNull { raw ->
+            (raw as? Map<*, *>)?.toFeedPost()
+        }
+        val next = data["nextCursor"] as? Map<*, *>
+        val nextCursor = next?.let {
+            val sharedAt = it.long("sharedAt")
+            val postId = it.string("postId")
+            if (postId.isBlank()) null else FeedCursor(sharedAt, postId)
+        }
+        return FeedPage(posts = posts, nextCursor = nextCursor)
+    }
+
+    suspend fun getFollowList(
+        expectedUid: String,
+        mode: String,
+        targetUid: String?,
+        cursor: FollowCursor?,
+    ): SocialPage {
+        val payload = buildMap<String, Any> {
+            put("mode", mode)
+            if (!targetUid.isNullOrBlank()) put("uid", targetUid)
+            cursor?.let {
+                put(
+                    "cursor",
+                    mapOf("createdAt" to it.createdAt, "followId" to it.followId),
+                )
+            }
+        }
+        val data = call("getFollowList", expectedUid, payload)
+        val users = data.list("users").mapNotNull { raw ->
+            (raw as? Map<*, *>)?.toSocialUser()
+        }
+        val next = data["nextCursor"] as? Map<*, *>
+        val nextCursor = next?.let {
+            val createdAt = it.long("createdAt")
+            val followId = it.string("followId")
+            if (followId.isBlank()) null else FollowCursor(createdAt, followId)
+        }
+        return SocialPage(users = users, nextCursor = nextCursor)
+    }
+
+    suspend fun deletePost(postId: String, expectedUid: String): Boolean =
+        call("deletePost", expectedUid, mapOf("postId" to postId)).boolean("deleted")
+
+    suspend fun getMyPosts(expectedUid: String, cursor: FeedCursor?): FeedPage {
+        val payload = cursor?.let {
+            mapOf(
+                "cursor" to mapOf(
+                    "sharedAt" to it.sharedAt,
+                    "postId" to it.postId,
+                ),
+            )
+        } ?: emptyMap()
+        val data = call("getMyPosts", expectedUid, payload)
+        val posts = data.list("posts").mapNotNull { raw ->
+            (raw as? Map<*, *>)?.toFeedPost()
+        }
+        val next = data["nextCursor"] as? Map<*, *>
+        val nextCursor = next?.let {
+            val sharedAt = it.long("sharedAt")
+            val postId = it.string("postId")
+            if (postId.isBlank()) null else FeedCursor(sharedAt, postId)
+        }
+        return FeedPage(posts = posts, nextCursor = nextCursor)
+    }
+
+    suspend fun shareToFeed(videoId: String, expectedUid: String): Boolean =
+        call("shareToFeed", expectedUid, mapOf("videoId" to videoId)).boolean("shared")
+
     private suspend fun call(
         name: String,
         expectedUid: String,
@@ -310,6 +453,63 @@ class CloudApi(context: Context) {
 
     private fun Map<*, *>.list(key: String): List<*> =
         this[key] as? List<*> ?: emptyList<Any?>()
+
+    private fun Map<*, *>.toSocialProfile(
+        uid: String,
+        isSelf: Boolean,
+        isFollowing: Boolean,
+    ): SocialProfile = SocialProfile(
+        uid = uid,
+        handle = string("handle"),
+        displayName = string("displayName"),
+        bio = string("bio"),
+        shareToFollowers = boolean("shareToFollowers"),
+        followersCount = long("followersCount").toInt().coerceAtLeast(0),
+        followingCount = long("followingCount").toInt().coerceAtLeast(0),
+        postsCount = long("postsCount").toInt().coerceAtLeast(0),
+        isSelf = isSelf,
+        isFollowing = isFollowing,
+    )
+
+    private fun Map<*, *>.toSocialUser(): SocialUser? {
+        val uid = string("uid")
+        if (uid.isBlank()) return null
+        return SocialUser(
+            uid = uid,
+            handle = string("handle"),
+            displayName = string("displayName"),
+            followersCount = long("followersCount").toInt().coerceAtLeast(0),
+            postsCount = long("postsCount").toInt().coerceAtLeast(0),
+            isSelf = boolean("isSelf"),
+            isFollowing = boolean("isFollowing"),
+        )
+    }
+
+    private fun Map<*, *>.toFeedPost(): FeedPost? {
+        val id = string("id")
+        if (id.isBlank()) return null
+        return FeedPost(
+            id = id,
+            videoId = string("videoId"),
+            ownerUid = string("ownerUid"),
+            ownerHandle = string("ownerHandle"),
+            ownerDisplayName = string("ownerDisplayName"),
+            title = string("title"),
+            creator = string("creator"),
+            platform = string("platform"),
+            durationSeconds = long("durationSeconds"),
+            likeCount = long("likeCount"),
+            webpageUrl = string("webpageUrl"),
+            thumbnailUrl = rewriteUrl(stringOrNull("thumbnailUrl")).orEmpty(),
+            sharedAt = long("sharedAt"),
+        )
+    }
+
+    private fun Map<*, *>.toFollowState(): FollowState = FollowState(
+        following = boolean("following"),
+        followersCount = long("followersCount").toInt().coerceAtLeast(0),
+        followingCount = long("followingCount").toInt().coerceAtLeast(0),
+    )
 
     private fun Map<*, *>.toUsage(): CloudUsage = CloudUsage(
         usedBytes = long("usedBytes").coerceAtLeast(0L),

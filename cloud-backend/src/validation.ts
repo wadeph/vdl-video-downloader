@@ -34,9 +34,27 @@ export interface UploadInput {
   downloadedAt: number;
 }
 
+export interface FeedCursor {
+  sharedAt: number;
+  postId: string;
+}
+
 export interface LibraryCursor {
   downloadedAt: number;
   videoId: string;
+}
+
+export function normalizeFeedCursor(data: CallableData): FeedCursor | null {
+  const raw = data.cursor;
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new HttpsError("invalid-argument", "动态分页参数格式不正确。");
+  }
+  const cursor = raw as CallableData;
+  return {
+    sharedAt: requiredInteger(cursor, "sharedAt", 946684800000, Number.MAX_SAFE_INTEGER),
+    postId: normalizeVideoId(cursor, "postId"),
+  };
 }
 
 export function normalizeLibraryCursor(data: CallableData): LibraryCursor | null {

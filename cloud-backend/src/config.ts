@@ -10,6 +10,9 @@ export interface Limits {
   playbackUrlTtlMinutes: number;
   staleUploadMinutes: number;
   libraryPageSize: number;
+  feedPageSize: number;
+  maxFollowing: number;
+  maxFeedFanout: number;
 }
 
 const DEFAULTS: Limits = {
@@ -19,6 +22,9 @@ const DEFAULTS: Limits = {
   playbackUrlTtlMinutes: 60,
   staleUploadMinutes: 24 * 60,
   libraryPageSize: 300,
+  feedPageSize: 30,
+  maxFollowing: 2000,
+  maxFeedFanout: 5000,
 };
 
 let cached: Limits | null = null;
@@ -47,6 +53,18 @@ function normalize(raw: Partial<Limits> | undefined): Limits {
     libraryPageSize: Math.min(
       1000,
       toPositiveInt(raw?.libraryPageSize, DEFAULTS.libraryPageSize),
+    ),
+    feedPageSize: Math.min(
+      100,
+      toPositiveInt(raw?.feedPageSize, DEFAULTS.feedPageSize),
+    ),
+    maxFollowing: Math.min(
+      20000,
+      toPositiveInt(raw?.maxFollowing, DEFAULTS.maxFollowing),
+    ),
+    maxFeedFanout: Math.min(
+      20000,
+      toPositiveInt(raw?.maxFeedFanout, DEFAULTS.maxFeedFanout),
     ),
   };
 }

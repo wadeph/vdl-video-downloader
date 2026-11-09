@@ -1,9 +1,11 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { logger } from "firebase-functions";
 import { getLimits } from "../config";
 import { callableData, requireUid } from "../errors";
 import { bucket, db } from "../firebase";
 import { verifySha256 } from "../integrity";
+import { shareVideoToFollowers } from "../social";
 import { accountDeletionPath, readUsage, usageDocumentPath, videoDocumentPath } from "../usage";
 import { normalizeVideoId } from "../validation";
 
@@ -94,7 +96,7 @@ export const finalizeUpload = onCall({ timeoutSeconds: 540, memory: "256MiB" }, 
     }
   }
 
-  return db.runTransaction(async (transaction) => {
+  const result = await db.runTransaction(async (transaction) => {
     const currentSnapshot = await transaction.get(videoRef);
     const deletionSnapshot = await transaction.get(db.doc(accountDeletionPath(uid)));
     if (deletionSnapshot.exists) {
@@ -189,4 +191,23 @@ export const finalizeUpload = onCall({ timeoutSeconds: 540, memory: "256MiB" }, 
       },
     };
   });
+
+  return shareAfterFinalize(uid, videoId, result);
 });
+
+/**
+ * 上传确认成功后，按账号的分享开关把视频发布给关注者。
+ * 分享失败不能影响上传结果：重试入口是 shareToFeed。
+ */
+async function shareAfterFinalize(
+  uid: string,
+  videoId: string,
+  result: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  try {
+    await shareVideoToFollowers(uid, videoId);
+  } catch (error) {
+    logger.warn("could not share video to followers", error);
+  }
+  return result;
+}

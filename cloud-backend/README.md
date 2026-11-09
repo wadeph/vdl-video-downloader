@@ -99,9 +99,29 @@ cloud-backend/
   "userQuotaBytes": 5368709120,
   "playbackUrlTtlMinutes": 60,
   "staleUploadMinutes": 1440,
-  "libraryPageSize": 300
+  "libraryPageSize": 300,
+  "feedPageSize": 30,
+  "maxFollowing": 2000,
+  "maxFeedFanout": 5000
 }
 ```
+
+### 社交（关注与动态）
+
+| 路径 | 说明 |
+| --- | --- |
+| `profiles/{uid}` | 在原有邮箱字段基础上增加 `handle`、`handleLower`、`displayName`、`bio`、`shareToFollowers`（默认开启）、`followersCount`、`followingCount`、`postsCount` |
+| `handles/{handleLower}` | 账号名唯一预约，文档 ID 即小写账号名，供前缀搜索 |
+| `follows/{followerUid}_{followeeUid}` | 关注关系，文档 ID 由双方 uid 决定，天然去重 |
+| `users/{uid}/posts/{postId}` | 自己分享过的动态，`postId` 等于云端 `videoId` |
+| `users/{uid}/feed/{postId}` | 关注动态的 fan-out 副本，按 `sharedAt` 倒序分页 |
+
+动态只保存作品信息（标题、创作者、平台、点赞数、原链接、封面原图 URL）与分享时间，
+不包含 `storagePath`、签名 URL 或任何云端文件地址；关注者点开的是平台原帖。
+`finalizeUpload` 在视频变为 `available` 后按 `shareToFollowers` 自动发布并 fan-out；
+分享失败只记录日志，不影响上传结果（可用 `shareToFeed` 重试）。
+`deleteVideo` 会同时删除对应动态与所有 feed 副本，`deleteAccountCloudData` 会清理动态、
+feed、关注关系、账号名预约与资料文档。
 
 可在 Firebase 控制台修改 `config/limits` 以调整单文件上限、每用户配额、播放 URL
 有效期、超时预约清理时间和单次列表数量。修改后最多 60 秒生效。单文件上限与配额在
@@ -177,6 +197,20 @@ webpageUrl, sourceId, sizeBytes, contentType, downloadedAt`
 后端同时检查 ID token 的 `auth_time`：超过 5 分钟的会话会返回 `failed-precondition`，
 因此旧设备上的长期会话不能直接删除云端数据。重新验证不会改写已缓存的 ID token，
 Android 客户端在调用此接口前会强制刷新 token；重新验证失败或离线时不会写入门禁。
+
+### 社交接口
+
+| 函数 | 请求 | 说明 |
+| --- | --- | --- |
+| `setProfile` | `handle`, `displayName`, `bio?`, `shareToFollowers?` | 事务预约账号名，返回最新资料字段 |
+| `getUserProfile` | `uid` 或 `handle` | 公开资料 + 关注状态，永远不含邮箱 |
+| `searchUsers` | `query`（≥2 字符） | 按账号名前缀搜索，最多 20 条 |
+| `follow` / `unfollow` | `uid` | 事务维护关系与双方计数；拒绝关注自己、超过 `maxFollowing` |
+| `getFeed` | `cursor?` | 关注动态分页，按 `sharedAt` 倒序 |
+| `getMyPosts` | `cursor?` | 自己分享过的动态分页 |
+| `getFollowList` | `mode`(`followers`/`following`), `uid?`, `cursor?` | 关注者/关注中列表，附 `isFollowing` |
+| `deletePost` | `postId` | 仅作者本人；同时清理所有关注者 feed 副本 |
+| `shareToFeed` | `videoId` | 手动重试分享；关闭分享开关时不发布 |
 
 ## 安全模型
 

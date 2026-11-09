@@ -545,6 +545,8 @@ class LibraryFragment : Fragment() {
         val uploading = item.syncStatus == CloudSyncStatus.UPLOADING
 
         popup.menu.findItem(R.id.action_share).isVisible = local != null
+        popup.menu.findItem(R.id.action_share_followers).isVisible =
+            signedIn && cloud?.isAvailable == true
         popup.menu.findItem(R.id.action_open_original).isVisible =
             !item.webpageUrl.isNullOrBlank()
         popup.menu.findItem(R.id.action_backup).isVisible =
@@ -569,6 +571,10 @@ class LibraryFragment : Fragment() {
                 }
                 R.id.action_open_original -> {
                     openOriginal(item)
+                    true
+                }
+                R.id.action_share_followers -> {
+                    viewModel.shareToFollowers(item)
                     true
                 }
                 R.id.action_backup, R.id.action_retry_upload -> {

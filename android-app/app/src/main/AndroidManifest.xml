@@ -58,6 +58,23 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".ProfileActivity"
+            android:exported="false"
+            android:label="@string/profile_title"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".UserProfileActivity"
+            android:exported="false"
+            android:label="@string/profile_title" />
+
+        <activity
+            android:name=".SocialListActivity"
+            android:exported="false"
+            android:label="@string/social_followers_title"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".AuthActivity"
             android:exported="false"
             android:label="@string/auth_account_label"

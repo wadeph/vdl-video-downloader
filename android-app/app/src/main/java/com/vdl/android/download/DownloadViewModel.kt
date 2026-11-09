@@ -8,6 +8,7 @@ import androidx.work.WorkManager
 import com.vdl.android.R
 import com.vdl.android.auth.AuthUser
 import com.vdl.android.cloud.CloudError
+import com.vdl.android.cloud.CloudException
 import com.vdl.android.cloud.CloudLibrary
 import com.vdl.android.cloud.CloudRepository
 import com.vdl.android.cloud.CloudTexts
@@ -149,6 +150,30 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
             _messages.tryEmit(entry.uploadError)
         }
         backupToCloud(entry)
+    }
+
+    /** 把已上传的视频手动分享到关注者动态（自动分享失败或关闭后的补充入口）。 */
+    fun shareToFollowers(entry: LibraryEntry) {
+        val cloud = entry.cloud ?: return
+        val social = com.vdl.android.cloud.SocialRepository.get(getApplication())
+        if (!social.isConfigured || social.account.value == null) {
+            emitMessage(R.string.cloud_error_not_configured)
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val shared = social.shareToFeed(cloud.id)
+                emitMessage(
+                    if (shared) {
+                        R.string.share_to_followers_done
+                    } else {
+                        R.string.share_to_followers_disabled
+                    },
+                )
+            } catch (error: CloudException) {
+                emitMessage(CloudTexts.error(getApplication(), error.error))
+            }
+        }
     }
 
     fun deleteLocalCopy(entry: LibraryEntry) {

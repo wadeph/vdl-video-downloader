@@ -33,6 +33,34 @@
             android:text="@string/timeline_summary"
             android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
             android:textColor="@color/vdl_on_surface_variant" />
+
+        <com.google.android.material.button.MaterialButtonToggleGroup
+            android:id="@+id/mode_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:checkedButton="@id/chip_mine"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/chip_following"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:text="@string/timeline_mode_following"
+                android:textSize="13sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/chip_mine"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:text="@string/timeline_mode_mine"
+                android:textSize="13sp" />
+        </com.google.android.material.button.MaterialButtonToggleGroup>
     </LinearLayout>
 
     <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -58,6 +86,15 @@
                 android:paddingEnd="14dp"
                 android:paddingBottom="16dp" />
 
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/loading_bar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top"
+                android:indeterminate="true"
+                android:visibility="gone"
+                app:indicatorColor="@color/vdl_primary" />
+
             <LinearLayout
                 android:id="@+id/empty_state"
                 android:layout_width="match_parent"
@@ -77,6 +114,7 @@
                     app:tint="@color/vdl_primary" />
 
                 <TextView
+                    android:id="@+id/empty_title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
@@ -87,6 +125,7 @@
                     android:textStyle="bold" />
 
                 <TextView
+                    android:id="@+id/empty_subtitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"

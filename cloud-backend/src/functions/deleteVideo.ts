@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { FieldValue, type Timestamp } from "firebase-admin/firestore";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { logger } from "firebase-functions";
 import { callableData, requireUid } from "../errors";
 import { db } from "../firebase";
 import { deleteObjectVersion, objectVersion, type ObjectVersion } from "../media";
+import { removePublishedPost } from "../social";
 import { readUsage, usageDocumentPath, videoDocumentPath } from "../usage";
 import { normalizeVideoId } from "../validation";
 
@@ -81,7 +83,7 @@ export async function purgeVideo(
     throw new HttpsError("internal", "云端文件删除失败，请稍后重试。");
   }
 
-  return db.runTransaction(async (transaction) => {
+  const purged = await db.runTransaction(async (transaction) => {
     const latest = await transaction.get(videoRef);
     if (!latest.exists) return true;
     const current = latest.data() ?? {};
@@ -115,6 +117,16 @@ export async function purgeVideo(
     transaction.delete(videoRef);
     return true;
   });
+
+  if (purged) {
+    // 视频被删除后，它对应的动态也应该从自己和关注者的列表里消失。
+    try {
+      await removePublishedPost(uid, videoId);
+    } catch (error) {
+      logger.warn("could not remove shared post", error);
+    }
+  }
+  return purged;
 }
 
 export const deleteVideo = onCall(async (request) => {

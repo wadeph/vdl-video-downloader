@@ -1,5 +1,7 @@
 package com.vdl.android.ui
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -11,9 +13,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.snackbar.Snackbar
+import com.vdl.android.AccountActivity
 import com.vdl.android.MainActivity
 import com.vdl.android.R
+import com.vdl.android.SocialListActivity
+import com.vdl.android.cloud.CloudTexts
+import com.vdl.android.cloud.SocialRepository
+import com.vdl.android.data.FeedPost
 import com.vdl.android.data.LibraryEntry
 import com.vdl.android.data.TimelineGrouping
 import com.vdl.android.databinding.FragmentTimelineBinding
@@ -22,8 +30,9 @@ import com.vdl.android.util.ShareUtils
 import kotlinx.coroutines.launch
 
 /**
- * 时间轴：按下载日期倒序展示本机视频，每行可直接分享。
- * 数据与视频库共用 [DownloadViewModel]，因此新下载完成或删除后无需手动刷新。
+ * 时间轴：两种视图。
+ * - 我的下载：按日期分组展示本机视频，可直接分享文件。
+ * - 关注动态：关注的人下载并分享的视频，点开原帖。
  */
 class TimelineFragment : Fragment() {
 
@@ -31,7 +40,20 @@ class TimelineFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: DownloadViewModel by activityViewModels()
-    private lateinit var adapter: TimelineAdapter
+    private val social by lazy { SocialRepository.get(requireContext()) }
+
+    private lateinit var mineAdapter: TimelineAdapter
+    private lateinit var feedAdapter: FeedAdapter
+
+    private var mode = Mode.MINE
+    private var mineDays: List<TimelineGrouping.Day> = emptyList()
+    private var feedPosts: List<FeedPost> = emptyList()
+    private var signedIn = false
+    private var feedConfigured = true
+    private var feedLoading = false
+    private var feedError: String = ""
+
+    private enum class Mode { MINE, FOLLOWING }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -45,30 +67,47 @@ class TimelineFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        adapter = TimelineAdapter(onPlay = ::playVideo, onShare = ::shareVideo)
+        mineAdapter = TimelineAdapter(onPlay = ::playVideo, onShare = ::shareVideo)
+        feedAdapter = FeedAdapter(showDelete = false, onOpen = ::openOriginal)
         binding.timelineList.layoutManager = LinearLayoutManager(requireContext())
-        binding.timelineList.adapter = adapter
-        binding.timelineList.setHasFixedSize(false)
+        binding.timelineList.adapter = mineAdapter
         binding.timelineList.itemAnimator = null
+
+        binding.modeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            mode = if (checkedId == R.id.chip_following) Mode.FOLLOWING else Mode.MINE
+            render()
+        }
 
         binding.swipeRefresh.setColorSchemeResources(R.color.vdl_primary)
         binding.swipeRefresh.setProgressBackgroundColorSchemeResource(R.color.vdl_surface)
-        binding.swipeRefresh.setOnRefreshListener { viewModel.refreshAll() }
-
-        binding.emptyAction.setOnClickListener {
-            (requireActivity() as MainActivity).openDownloadTab()
-        }
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.entries.collect { render(it) }
+        binding.swipeRefresh.setOnRefreshListener {
+            if (mode == Mode.MINE) {
+                viewModel.refreshAll()
+            } else {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    runCatching { social.refreshProfile() }
+                    social.refreshFeed()
+                }
             }
         }
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.refreshing.collect { binding.swipeRefresh.isRefreshing = it }
+
+        binding.timelineList.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (mode != Mode.FOLLOWING || dy <= 0) return
+                val layoutManager = recyclerView.layoutManager as? LinearLayoutManager ?: return
+                if (layoutManager.findLastVisibleItemPosition() >=
+                    (recyclerView.adapter?.itemCount ?: 0) - 3
+                ) {
+                    viewLifecycleOwner.lifecycleScope.launch { social.loadMoreFeed() }
+                }
             }
-        }
+        })
+
+        binding.emptyAction.setOnClickListener { onEmptyAction() }
+
+        observeData()
+        render()
     }
 
     override fun onDestroyView() {
@@ -77,15 +116,138 @@ class TimelineFragment : Fragment() {
         super.onDestroyView()
     }
 
-    private fun render(entries: List<LibraryEntry>) {
-        val days = TimelineGrouping.group(entries)
-        val count = days.sumOf { it.entries.size }
-        adapter.submitDays(days)
-        binding.emptyState.isVisible = count == 0
-        binding.summaryText.text = if (count == 0) {
-            getString(R.string.timeline_summary)
+    private fun observeData() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.entries.collect { entries ->
+                    mineDays = TimelineGrouping.group(entries)
+                    if (mode == Mode.MINE) render()
+                }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.refreshing.collect { refreshing ->
+                    binding.swipeRefresh.isRefreshing = refreshing
+                }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                social.account.collect { account ->
+                    signedIn = account != null
+                    if (mode == Mode.FOLLOWING) render()
+                }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                social.feed.collect { posts ->
+                    feedPosts = posts
+                    if (mode == Mode.FOLLOWING) render()
+                }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                social.feedLoading.collect { loading ->
+                    feedLoading = loading
+                    binding.loadingBar.isVisible = loading && mode == Mode.FOLLOWING
+                    if (mode == Mode.FOLLOWING) render()
+                }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                social.feedError.collect { error ->
+                    feedError = error?.let { CloudTexts.error(requireContext(), it) }.orEmpty()
+                    if (mode == Mode.FOLLOWING) render()
+                }
+            }
+        }
+    }
+
+    private fun render() {
+        feedConfigured = social.isConfigured
+        val showingFeed = mode == Mode.FOLLOWING
+        binding.timelineList.adapter = if (showingFeed) feedAdapter else mineAdapter
+        if (showingFeed) {
+            feedAdapter.submitList(feedPosts)
         } else {
-            getString(R.string.timeline_summary_count, count)
+            mineAdapter.submitDays(mineDays)
+        }
+
+        val mineCount = mineDays.sumOf { it.entries.size }
+        binding.summaryText.text = when {
+            showingFeed -> getString(R.string.timeline_summary_following, feedPosts.size)
+            mineCount == 0 -> getString(R.string.timeline_summary)
+            else -> getString(R.string.timeline_summary_count, mineCount)
+        }
+
+        val showEmpty = if (showingFeed) {
+            !feedLoading && feedPosts.isEmpty()
+        } else {
+            mineCount == 0
+        }
+        binding.emptyState.isVisible = showEmpty
+        if (showEmpty) renderEmptyState(showingFeed)
+    }
+
+    private fun renderEmptyState(showingFeed: Boolean) {
+        if (!showingFeed) {
+            binding.emptyTitle.setText(R.string.timeline_empty_title)
+            binding.emptySubtitle.setText(R.string.timeline_empty_subtitle)
+            binding.emptyAction.setText(R.string.go_download)
+            binding.emptyAction.isVisible = true
+            return
+        }
+        when {
+            !signedIn -> {
+                binding.emptyTitle.setText(R.string.feed_empty_signed_out_title)
+                binding.emptySubtitle.setText(R.string.feed_empty_signed_out_subtitle)
+                binding.emptyAction.setText(R.string.feed_sign_in)
+                binding.emptyAction.isVisible = true
+            }
+
+            !feedConfigured || feedError.isNotBlank() -> {
+                binding.emptyTitle.setText(R.string.feed_empty_error_title)
+                binding.emptySubtitle.text = feedError.ifBlank {
+                    getString(R.string.cloud_error_not_configured)
+                }
+                binding.emptyAction.setText(R.string.retry)
+                binding.emptyAction.isVisible = true
+            }
+
+            else -> {
+                binding.emptyTitle.setText(R.string.feed_empty_title)
+                binding.emptySubtitle.setText(R.string.feed_empty_subtitle)
+                binding.emptyAction.setText(R.string.feed_find_people)
+                binding.emptyAction.isVisible = true
+            }
+        }
+    }
+
+    private fun onEmptyAction() {
+        if (mode == Mode.MINE) {
+            (requireActivity() as MainActivity).openDownloadTab()
+            return
+        }
+        when {
+            !signedIn -> startActivity(Intent(requireContext(), AccountActivity::class.java))
+            !feedConfigured || feedError.isNotBlank() -> {
+                viewLifecycleOwner.lifecycleScope.launch { social.refreshFeed() }
+            }
+
+            else -> startActivity(SocialListActivity.searchIntent(requireContext()))
+        }
+    }
+
+    private fun openOriginal(post: FeedPost) {
+        val url = post.webpageUrl.takeIf { it.startsWith("http") } ?: return
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            Snackbar.make(binding.root, R.string.open_original_failed, Snackbar.LENGTH_SHORT).show()
         }
     }
 

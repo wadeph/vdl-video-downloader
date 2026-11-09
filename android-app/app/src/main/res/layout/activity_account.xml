@@ -190,6 +190,17 @@
                         android:textColor="@color/vdl_on_surface_variant" />
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/profile_button"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/account_profile_entry"
+                        app:cornerRadius="16dp"
+                        app:icon="@drawable/ic_person"
+                        app:iconPadding="6dp" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/verify_button"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="match_parent"

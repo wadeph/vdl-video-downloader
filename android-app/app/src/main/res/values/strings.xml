@@ -24,6 +24,74 @@
     <string name="timeline_empty_title">时间轴还是空的</string>
     <string name="timeline_empty_subtitle">下载完成的视频会按日期显示在这里，点右侧按钮立即分享。</string>
 
+    <string name="zero_count">0</string>
+    <string name="account_profile_entry">个人主页</string>
+    <string name="profile_title">个人主页</string>
+    <string name="profile_edit">编辑资料</string>
+    <string name="profile_save">保存</string>
+    <string name="profile_saved">资料已更新</string>
+    <string name="profile_setup_title">设置你的公开资料</string>
+    <string name="profile_no_name">未设置显示名称</string>
+    <string name="profile_handle_missing">尚未设置账号名</string>
+    <string name="profile_handle_label">账号名</string>
+    <string name="profile_handle_helper">3–20 位小写字母、数字或下划线，全局唯一</string>
+    <string name="profile_display_name_label">显示名称</string>
+    <string name="profile_display_name_required">请填写显示名称</string>
+    <string name="profile_bio_label">简介（可选）</string>
+    <string name="profile_followers">关注者</string>
+    <string name="profile_following">关注中</string>
+    <string name="profile_posts">分享</string>
+    <string name="profile_share_switch">分享下载到关注者</string>
+    <string name="profile_share_hint">下载完成并备份到云端后会自动分享；只展示作品信息与原链接。</string>
+    <string name="profile_share_hint_no_handle">设置账号名后才能开启分享。</string>
+    <string name="profile_my_posts">我分享的动态</string>
+    <string name="profile_posts_empty">还没有分享任何动态</string>
+    <string name="profile_find_people">找人关注</string>
+    <string name="profile_not_signed_in">请先登录 VDL 账号</string>
+
+    <string name="handle_error_empty">请填写账号名</string>
+    <string name="handle_error_length">账号名需为 3–20 个字符</string>
+    <string name="handle_error_charset">只能使用小写字母、数字和下划线</string>
+    <string name="handle_error_reserved">该账号名已被保留，请换一个</string>
+    <string name="handle_taken">该账号名已被占用，请换一个</string>
+
+    <string name="follow_action">关注</string>
+    <string name="following_action">已关注</string>
+    <string name="unfollow_confirm_title">取消关注？</string>
+    <string name="unfollow_confirm_message">取消关注 @%1$s 后，将不再收到对方的动态。</string>
+
+    <string name="social_followers_title">关注者</string>
+    <string name="social_following_title">关注中</string>
+    <string name="social_search_title">找人关注</string>
+    <string name="social_search_hint">搜索账号名</string>
+    <string name="social_search_action">搜索</string>
+    <string name="social_search_prompt">输入账号名（至少 2 个字符）</string>
+    <string name="social_search_empty">没有找到账号</string>
+    <string name="social_list_empty">还没有人</string>
+    <string name="social_user_meta">@%1$s · %2$s 位关注者</string>
+
+    <string name="feed_shared_by">由 @%1$s 分享</string>
+    <string name="feed_shared_at">分享于 %1$s</string>
+    <string name="feed_open_original">打开原帖 %1$s</string>
+    <string name="feed_delete_post">删除分享 %1$s</string>
+    <string name="feed_delete_confirm_title">删除这条分享？</string>
+    <string name="feed_delete_confirm_message">删除后，关注者的动态里也会移除这条分享；视频本身仍保留在你的视频库。</string>
+    <string name="feed_empty_title">关注动态还是空的</string>
+    <string name="feed_empty_subtitle">关注一些人后，他们下载并分享的视频会显示在这里。</string>
+    <string name="feed_empty_signed_out_title">登录后查看关注动态</string>
+    <string name="feed_empty_signed_out_subtitle">使用 VDL 账号登录，即可关注他人并分享自己的下载。</string>
+    <string name="feed_empty_error_title">暂时无法加载动态</string>
+    <string name="feed_sign_in">登录</string>
+    <string name="feed_find_people">找人关注</string>
+
+    <string name="timeline_mode_following">关注动态</string>
+    <string name="timeline_mode_mine">我的下载</string>
+    <string name="timeline_summary_following">共 %1$d 条动态</string>
+
+    <string name="share_to_followers">分享到关注者</string>
+    <string name="share_to_followers_done">已分享到关注者的动态</string>
+    <string name="share_to_followers_disabled">已在个人主页关闭“分享下载到关注者”</string>
+
     <string name="download_heading">粘贴链接，保存视频</string>
     <string name="download_support">支持 YouTube Shorts、Instagram Reels 和 X</string>
     <string name="link_hint">视频链接</string>

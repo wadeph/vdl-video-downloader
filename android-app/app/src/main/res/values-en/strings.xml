@@ -24,6 +24,74 @@
     <string name="timeline_empty_title">Your timeline is empty</string>
     <string name="timeline_empty_subtitle">Downloaded videos appear here by date. Tap the button on a row to share it right away.</string>
 
+    <string name="zero_count">0</string>
+    <string name="account_profile_entry">Profile</string>
+    <string name="profile_title">Profile</string>
+    <string name="profile_edit">Edit profile</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_saved">Profile updated</string>
+    <string name="profile_setup_title">Set up your public profile</string>
+    <string name="profile_no_name">No display name</string>
+    <string name="profile_handle_missing">No username yet</string>
+    <string name="profile_handle_label">Username</string>
+    <string name="profile_handle_helper">3–20 lowercase letters, digits or underscores; unique</string>
+    <string name="profile_display_name_label">Display name</string>
+    <string name="profile_display_name_required">Enter a display name</string>
+    <string name="profile_bio_label">Bio (optional)</string>
+    <string name="profile_followers">Followers</string>
+    <string name="profile_following">Following</string>
+    <string name="profile_posts">Posts</string>
+    <string name="profile_share_switch">Share downloads to followers</string>
+    <string name="profile_share_hint">Shared automatically once a download is backed up to the cloud. Only video details and the original link are shown.</string>
+    <string name="profile_share_hint_no_handle">Choose a username before enabling sharing.</string>
+    <string name="profile_my_posts">My shared posts</string>
+    <string name="profile_posts_empty">Nothing shared yet</string>
+    <string name="profile_find_people">Find people</string>
+    <string name="profile_not_signed_in">Sign in to your VDL account first</string>
+
+    <string name="handle_error_empty">Enter a username</string>
+    <string name="handle_error_length">Username must be 3–20 characters</string>
+    <string name="handle_error_charset">Use lowercase letters, digits and underscores only</string>
+    <string name="handle_error_reserved">That username is reserved. Try another one.</string>
+    <string name="handle_taken">That username is already taken</string>
+
+    <string name="follow_action">Follow</string>
+    <string name="following_action">Following</string>
+    <string name="unfollow_confirm_title">Unfollow?</string>
+    <string name="unfollow_confirm_message">You will stop seeing posts from @%1$s.</string>
+
+    <string name="social_followers_title">Followers</string>
+    <string name="social_following_title">Following</string>
+    <string name="social_search_title">Find people</string>
+    <string name="social_search_hint">Search username</string>
+    <string name="social_search_action">Search</string>
+    <string name="social_search_prompt">Type at least 2 characters</string>
+    <string name="social_search_empty">No accounts found</string>
+    <string name="social_list_empty">Nobody here yet</string>
+    <string name="social_user_meta">@%1$s · %2$s followers</string>
+
+    <string name="feed_shared_by">Shared by @%1$s</string>
+    <string name="feed_shared_at">Shared %1$s</string>
+    <string name="feed_open_original">Open original post %1$s</string>
+    <string name="feed_delete_post">Delete shared post %1$s</string>
+    <string name="feed_delete_confirm_title">Delete this post?</string>
+    <string name="feed_delete_confirm_message">It disappears from your followers’ timelines. The video stays in your library.</string>
+    <string name="feed_empty_title">Your feed is empty</string>
+    <string name="feed_empty_subtitle">Follow people to see the videos they download and share.</string>
+    <string name="feed_empty_signed_out_title">Sign in to see your feed</string>
+    <string name="feed_empty_signed_out_subtitle">Sign in with a VDL account to follow people and share your downloads.</string>
+    <string name="feed_empty_error_title">Couldn’t load the feed</string>
+    <string name="feed_sign_in">Sign in</string>
+    <string name="feed_find_people">Find people</string>
+
+    <string name="timeline_mode_following">Following</string>
+    <string name="timeline_mode_mine">My downloads</string>
+    <string name="timeline_summary_following">%1$d posts</string>
+
+    <string name="share_to_followers">Share to followers</string>
+    <string name="share_to_followers_done">Shared to your followers</string>
+    <string name="share_to_followers_disabled">Sharing to followers is turned off in your profile</string>
+
     <string name="download_heading">Paste a link to save a video</string>
     <string name="download_support">Supports YouTube Shorts, Instagram Reels and X</string>
     <string name="link_hint">Video link</string>
