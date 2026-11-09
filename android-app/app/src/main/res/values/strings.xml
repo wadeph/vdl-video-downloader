@@ -9,8 +9,20 @@
     <string name="share_invalid_ok">知道了</string>
     <string name="download_in_progress">当前正在下载，请稍后再试。</string>
 
+    <string name="tab_timeline">时间轴</string>
     <string name="tab_download">下载</string>
     <string name="tab_library">视频库</string>
+
+    <string name="timeline_title">时间轴</string>
+    <string name="timeline_summary">下载完成的视频会按日期显示在这里</string>
+    <string name="timeline_summary_count">%1$d 个视频 · 点右侧按钮分享</string>
+    <string name="timeline_day_header">%1$s · %2$d</string>
+    <string name="timeline_today">今天</string>
+    <string name="timeline_yesterday">昨天</string>
+    <string name="timeline_share">分享 %1$s</string>
+    <string name="timeline_play">播放 %1$s</string>
+    <string name="timeline_empty_title">时间轴还是空的</string>
+    <string name="timeline_empty_subtitle">下载完成的视频会按日期显示在这里，点右侧按钮立即分享。</string>
 
     <string name="download_heading">粘贴链接，保存视频</string>
     <string name="download_support">支持 YouTube Shorts、Instagram Reels 和 X</string>

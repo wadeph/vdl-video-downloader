@@ -15,10 +15,12 @@ import androidx.fragment.app.Fragment
 import com.vdl.android.databinding.ActivityMainBinding
 import com.vdl.android.ui.DownloadFragment
 import com.vdl.android.ui.LibraryFragment
+import com.vdl.android.ui.TimelineFragment
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+    private lateinit var timelineFragment: TimelineFragment
     private lateinit var downloadFragment: DownloadFragment
     private lateinit var libraryFragment: LibraryFragment
 
@@ -38,14 +40,19 @@ class MainActivity : AppCompatActivity() {
 
         val fragmentManager = supportFragmentManager
         if (savedInstanceState == null) {
+            timelineFragment = TimelineFragment()
             downloadFragment = DownloadFragment()
             libraryFragment = LibraryFragment()
             fragmentManager.beginTransaction()
+                .add(R.id.fragment_container, timelineFragment, TAG_TIMELINE)
                 .add(R.id.fragment_container, downloadFragment, TAG_DOWNLOAD)
                 .add(R.id.fragment_container, libraryFragment, TAG_LIBRARY)
                 .hide(libraryFragment)
+                .hide(timelineFragment)
                 .commit()
         } else {
+            timelineFragment = fragmentManager.findFragmentByTag(TAG_TIMELINE)
+                as? TimelineFragment ?: TimelineFragment()
             downloadFragment = fragmentManager.findFragmentByTag(TAG_DOWNLOAD)
                 as? DownloadFragment ?: DownloadFragment()
             libraryFragment = fragmentManager.findFragmentByTag(TAG_LIBRARY)
@@ -57,12 +64,16 @@ class MainActivity : AppCompatActivity() {
 
         binding.bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
+                R.id.nav_timeline -> {
+                    showTab(timelineFragment, downloadFragment, libraryFragment)
+                    true
+                }
                 R.id.nav_download -> {
-                    showTab(downloadFragment, libraryFragment)
+                    showTab(downloadFragment, timelineFragment, libraryFragment)
                     true
                 }
                 R.id.nav_library -> {
-                    showTab(libraryFragment, downloadFragment)
+                    showTab(libraryFragment, timelineFragment, downloadFragment)
                     true
                 }
                 else -> false
@@ -105,11 +116,10 @@ class MainActivity : AppCompatActivity() {
         downloadFragment.queueSharedLink(url)
     }
 
-    private fun showTab(show: Fragment, hide: Fragment) {
-        supportFragmentManager.beginTransaction()
-            .show(show)
-            .hide(hide)
-            .commit()
+    private fun showTab(show: Fragment, vararg hide: Fragment) {
+        val transaction = supportFragmentManager.beginTransaction().show(show)
+        hide.forEach { transaction.hide(it) }
+        transaction.commit()
     }
 
     fun openLibraryTab() {
@@ -123,6 +133,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_SHARED_LINK = "shared_link"
 
+        private const val TAG_TIMELINE = "timeline_fragment"
         private const val TAG_DOWNLOAD = "download_fragment"
         private const val TAG_LIBRARY = "library_fragment"
     }
