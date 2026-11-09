@@ -1,6 +1,7 @@
 package com.vdl.android.ui
 
 import android.content.res.ColorStateList
+import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -100,10 +101,13 @@ class VideoAdapter(
             }
 
             val imageLoader = (context.applicationContext as VdlApp).imageLoader
-            val localFile = item.file?.takeIf { it.isFile }
-            if (localFile != null) {
-                val cacheKey = "${localFile.absolutePath}:${item.timestamp}"
-                binding.thumbnail.load(localFile, imageLoader) {
+            val localItem = item.local?.takeIf { it.hasSource }
+            if (localItem != null) {
+                val cacheKey = "${localItem.storageKey}:${item.timestamp}"
+                binding.thumbnail.load(
+                    localItem.uri?.let(Uri::parse) ?: localItem.file,
+                    imageLoader,
+                ) {
                     memoryCacheKey(cacheKey)
                     diskCacheKey(cacheKey)
                     videoFrameMillis(1_000L)

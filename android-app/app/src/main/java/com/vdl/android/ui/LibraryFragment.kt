@@ -493,7 +493,7 @@ class LibraryFragment : Fragment() {
     }
 
     private fun playVideo(item: LibraryEntry) {
-        val local = item.file?.takeIf { it.isFile }
+        val local = item.local?.takeIf { it.hasSource }
         if (local != null) {
             runCatching {
                 ShareUtils.play(requireContext(), local)
@@ -515,9 +515,9 @@ class LibraryFragment : Fragment() {
     }
 
     private fun shareVideo(item: LibraryEntry) {
-        val file = item.file ?: return
+        val local = item.local?.takeIf { it.hasSource } ?: return
         runCatching {
-            ShareUtils.share(requireContext(), file)
+            ShareUtils.share(requireContext(), local)
         }.onFailure {
             Snackbar.make(
                 binding.root,
@@ -539,7 +539,7 @@ class LibraryFragment : Fragment() {
     private fun showVideoMenu(item: LibraryEntry, anchor: View) {
         val popup = PopupMenu(requireContext(), anchor)
         popup.menuInflater.inflate(R.menu.menu_video_item, popup.menu)
-        val local = item.file?.takeIf { it.isFile }
+        val local = item.local?.takeIf { it.hasSource }
         val cloud = item.cloud
         val signedIn = viewModel.cloudAccount.value != null
         val uploading = item.syncStatus == CloudSyncStatus.UPLOADING

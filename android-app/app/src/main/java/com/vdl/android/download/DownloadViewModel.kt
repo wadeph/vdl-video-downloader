@@ -152,9 +152,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun deleteLocalCopy(entry: LibraryEntry) {
-        val file = entry.local?.file ?: return
+        val item = entry.local ?: return
         viewModelScope.launch {
-            val deleted = withContext(Dispatchers.IO) { repository.deleteVideo(file) }
+            val deleted = withContext(Dispatchers.IO) { repository.deleteVideo(item) }
             if (deleted) {
                 refreshVideos()
                 emitMessage(

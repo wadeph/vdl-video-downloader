@@ -158,12 +158,14 @@ class CloudRepository private constructor(
     ): Boolean {
         val current = currentSession() ?: return false
         if (expectedUid != null && current.uid != expectedUid) return false
-        if (!api.isConfigured || !video.file.isFile) return false
+        if (!api.isConfigured || !video.hasSource) return false
         CloudUploadScheduler.enqueue(
             context = context,
             uid = current.uid,
-            localPath = video.file.absolutePath,
+            localKey = video.storageKey,
             title = video.title,
+            displayName = video.name,
+            downloadedAt = video.timestamp,
             replace = replace,
         )
         return true
@@ -268,33 +270,37 @@ class CloudRepository private constructor(
                     throw CloudException(CloudError.HASH_MISMATCH)
                 }
             }
-            val target = synchronized(sessionLock) {
+            val downloadedAt = cloud.downloadedAt.takeIf { it > 0L } ?: System.currentTimeMillis()
+            val targetFile = synchronized(sessionLock) {
                 requireCurrent(current)
-                val target = LocalCopyNaming.uniqueTarget(directory, LocalCopyNaming.safeFileName(cloud))
+                val target = LocalCopyNaming.uniqueTarget(
+                    directory,
+                    LocalCopyNaming.safeFileName(cloud),
+                )
                 if (!part.renameTo(target)) {
                     part.copyTo(target, overwrite = false)
                     part.delete()
                 }
-                target.setLastModified(cloud.downloadedAt.takeIf { it > 0L } ?: System.currentTimeMillis())
-                localRepository.saveMetadata(
-                    target,
-                    VideoMetadata(
-                        title = cloud.title,
-                        creator = cloud.creator,
-                        platform = cloud.platform,
-                        durationSeconds = cloud.durationSeconds,
-                        likeCount = cloud.likeCount,
-                        webpageUrl = cloud.webpageUrl,
-                        thumbnailUrl = cloud.thumbnailUrl.orEmpty(),
-                        remoteId = cloud.sourceId,
-                        cloudId = cloud.id,
-                    ),
-                )
+                target.setLastModified(downloadedAt)
                 target
             }
-            localRepository.listVideos()
-                .firstOrNull { it.file.absolutePath == target.absolutePath }
-                ?: VideoItem.fromFile(target)
+            val item = localRepository.publishDownloaded(
+                targetFile,
+                VideoMetadata(
+                    title = cloud.title,
+                    creator = cloud.creator,
+                    platform = cloud.platform,
+                    durationSeconds = cloud.durationSeconds,
+                    likeCount = cloud.likeCount,
+                    webpageUrl = cloud.webpageUrl,
+                    thumbnailUrl = cloud.thumbnailUrl.orEmpty(),
+                    remoteId = cloud.sourceId,
+                    cloudId = cloud.id,
+                ),
+                dateMillis = downloadedAt,
+            )
+            synchronized(sessionLock) { requireCurrent(current) }
+            item
         } catch (error: Exception) {
             part.delete()
             throw error

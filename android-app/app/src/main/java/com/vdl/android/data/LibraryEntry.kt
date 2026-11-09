@@ -23,14 +23,14 @@ data class LibraryEntry(
     }
 
     val key: String
-        get() = cloud?.id ?: local?.file?.absolutePath.orEmpty()
+        get() = cloud?.id ?: local?.storageKey.orEmpty()
 
     val file: File? get() = local?.file
 
     val title: String
         get() = local?.title?.takeIf { it.isNotBlank() }
             ?: cloud?.title?.takeIf { it.isNotBlank() }
-            ?: local?.file?.name
+            ?: local?.name
             ?: cloud?.fileName.orEmpty()
 
     val creator: String
@@ -50,8 +50,7 @@ data class LibraryEntry(
         get() = local?.timestamp?.takeIf { it > 0L } ?: cloud?.downloadedAt ?: 0L
 
     val sizeBytes: Long
-        get() = local?.file?.takeIf { it.isFile }?.length()
-            ?: local?.sizeBytes?.takeIf { it > 0L }
+        get() = local?.sizeBytes?.takeIf { it > 0L }
             ?: cloud?.sizeBytes
             ?: 0L
 
@@ -67,8 +66,8 @@ data class LibraryEntry(
         get() = local?.remoteId?.takeIf { it.isNotBlank() }
             ?: cloud?.sourceId?.takeIf { it.isNotBlank() }
 
-    /** 本机文件存在，可离线播放/分享。 */
-    val offlineAvailable: Boolean get() = local != null && local.file.isFile
+    /** 本机来源可用（媒体库条目或旧文件仍存在），可离线播放/分享。 */
+    val offlineAvailable: Boolean get() = local?.hasSource == true
 
     /** 只有云端记录、本机没有文件。 */
     val cloudOnly: Boolean get() = local == null && cloud != null
@@ -102,7 +101,7 @@ object LibraryMerger {
                     ?.let { cloudBySource[local.platform.lowercase(Locale.ROOT) to it] }
             if (cloud != null) matchedCloudIds += cloud.id
 
-            val progress = uploads[local.file.absolutePath]
+            val progress = uploads[local.storageKey]
             val status = when {
                 cloud?.isAvailable == true -> CloudSyncStatus.SYNCED
                 progress?.state == UploadWorkState.UPLOADING -> CloudSyncStatus.UPLOADING

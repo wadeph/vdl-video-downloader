@@ -16,15 +16,16 @@ Firestore + Cloud Functions；后端代码见 [`cloud-backend`](../cloud-backend
 任务取消、旧账号请求影响新账号、云端完成时未校验实际存储字节等问题；CLI 仅在确认视频
 文件完整时判定成功，后端运行时改为 Node.js 22。1.3.7 修复 X 视频下载失败却提示网络错误的
 问题：失效的 X Cookie 会先退回匿名请求重试，网络类失败会用 IPv4 再试一次，401/403 改为
-明确提示登录或 Cookie 失效。
+明确提示登录或 Cookie 失效。1.3.8 起视频发布到系统媒体库 `Movies/VDL`，相册与文件管理器
+可直接查看，卸载应用不再删除；旧版本下载的视频首次启动时自动迁移（Android 10 及以上）。
 以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
 
 ## 安装包
 
 | 文件 | 适用设备 | 大小 |
 | --- | --- | --- |
-| [`VDL-1.3.7-arm64.apk`](../VDL-1.3.7-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 64 MB |
-| [`VDL-1.3.7.apk`](../VDL-1.3.7.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
+| [`VDL-1.3.8-arm64.apk`](../VDL-1.3.8-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 64 MB |
+| [`VDL-1.3.8.apk`](../VDL-1.3.8.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
 
 系统要求：Android 8.0（API 26）及以上。
 
@@ -38,8 +39,8 @@ APK 为 debug 签名，可直接侧载安装：
 
 SHA-256：
 
-- arm64：`73CFC0E7C13554B4C522CF983B101438BBEE01FE15CD273C9288A0ACF1A203F0`
-- 通用：`1EFA412EDD475DC481F23BE95DE3927C90D0C3212CBF72A76D31A31ABFFEFBCD`
+- arm64：`59590F3606CB2AA577AF4331C0B375C51D00811FD338D3FD460FD0B59E892619`
+- 通用：`988B193DCF9637E791189B2C7B25D07189975131DE0717F95D1D1A7EC86A32B4`
 
 > 这两个安装包**未内置 Firebase 配置**，账号页会显示“认证服务未配置”，
 > 视频库的云卡片会显示“云服务未配置”。按“配置真实后端”补齐配置并重新构建后，
@@ -98,8 +99,11 @@ https://twitter.com/<user>/status/<id>
 
 - 首次下载会解压内置的 Python/FFmpeg 运行环境，可能需要十几秒；之后启动很快。
 - 应用会每 7 天尽力检查一次 yt-dlp 更新（失败或超时会自动回退内置版本），以适配平台改版。
-- 视频保存在应用专属目录 `Android/data/com.vdl.android/files/Movies/VDL/`。
-  卸载应用时这些文件会一并删除；需要长期保存请先分享/导出。
+- 视频发布到系统媒体库 `Movies/VDL/`（Android 10 及以上），可直接在相册和文件管理器
+  （如谷歌「文件极客」）中查看，卸载应用也不会删除；首次启动会把旧版应用目录中的视频
+  自动迁移过去（迁移失败的文件仍保留在原处）。Android 8/9 继续保存在应用专属目录
+  `Android/data/com.vdl.android/files/Movies/VDL/`，卸载时会一并删除。
+  删除视频时媒体库条目会一起移除。
 - Instagram 私密内容、需要登录或人机验证的内容，匿名请求会被平台拒绝；
   可在下载页点右上角齿轮或“登录与账号”进入设置，登录或导入 Cookie 后重试。
   YouTube / Instagram 的访问也可能受所在网络影响，必要时请使用系统级 VPN/代理。

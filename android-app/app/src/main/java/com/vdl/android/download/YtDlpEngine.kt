@@ -105,7 +105,9 @@ class YtDlpEngine(
             throw DownloadException(appContext.getString(R.string.download_error_storage))
         }
 
-        val existingFiles = repository.listVideos().associateBy { it.file.canonicalPath }
+        val existingPaths = repository.listVideos()
+            .mapNotNull { it.file?.canonicalPath }
+            .toSet()
         val template = File(downloadDir, "%(title).80s [%(id)s].%(ext)s").absolutePath
 
         val response = executeWithFallback(url, PROCESS_DOWNLOAD, { target, plan ->
@@ -117,15 +119,17 @@ class YtDlpEngine(
         currentCoroutineContext().ensureActive()
         val completedFile = DownloadOutput.findFile(response.out, downloadDir)
             ?: throw DownloadException(appContext.getString(R.string.download_error_no_file))
-        existingFiles[completedFile.canonicalPath]?.let { existing ->
-            return@withContext DownloadOutcome(existing, alreadyExisted = true)
+        if (completedFile.canonicalPath in existingPaths) {
+            repository.listVideos()
+                .firstOrNull { it.file?.canonicalPath == completedFile.canonicalPath }
+                ?.let { existing ->
+                    return@withContext DownloadOutcome(existing, alreadyExisted = true)
+                }
         }
 
-        repository.saveMetadata(completedFile, info.toMetadata())
-        val enriched = repository.listVideos()
-            .firstOrNull { it.file.canonicalPath == completedFile.canonicalPath }
-            ?: VideoItem.fromFile(completedFile)
-        DownloadOutcome(enriched, alreadyExisted = false)
+        // 发布到系统媒体库（Android 10+），文件管理器/相册可直接看到。
+        val published = repository.publishDownloaded(completedFile, info.toMetadata())
+        DownloadOutcome(published, alreadyExisted = false)
     }
 
     fun cancel() {

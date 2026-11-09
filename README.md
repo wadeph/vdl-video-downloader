@@ -26,10 +26,13 @@ Cloud Functions，代码与部署说明见 [cloud-backend/README.md](cloud-backe
 账号请求不再影响其他账号、云端完成时校验实际存储字节的哈希，CLI 仅在确认视频文件完整时
 判定成功；云端后端运行时改为 Node.js 22。1.3.7 修复 X（Twitter）视频下载失败被误报为
 网络错误的问题：失效的 X Cookie 会自动退回匿名请求重试，网络类失败会改用 IPv4 再试一次，
-401/403 现在明确提示登录或 Cookie 失效。以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
+401/403 现在明确提示登录或 Cookie 失效。1.3.8 起视频改为保存到系统媒体库
+`Movies/VDL`：相册与文件管理器（如谷歌「文件极客」）可以直接查看，卸载应用也不会删除；
+旧版本下载的视频会在首次启动时自动迁移（Android 10 及以上）。以上版本与 1.3.0 使用同一
+调试签名，可直接覆盖安装。
 
-- 推荐安装包：[VDL-1.3.7-arm64.apk](VDL-1.3.7-arm64.apk)（arm64 手机，约 64 MB）
-- 通用安装包：[VDL-1.3.7.apk](VDL-1.3.7.apk)（含 armeabi-v7a / x86_64，约 156 MB）
+- 推荐安装包：[VDL-1.3.8-arm64.apk](VDL-1.3.8-arm64.apk)（arm64 手机，约 64 MB）
+- 通用安装包：[VDL-1.3.8.apk](VDL-1.3.8.apk)（含 armeabi-v7a / x86_64，约 156 MB）
 - 需要登录或验证：Instagram 可在应用内登录；YouTube / X 受限内容请导入 cookies.txt。
 - VDL 账号与云端视频库需在构建时配置 Firebase（API Key / App ID / Project ID / Storage
   Bucket）并部署 `cloud-backend`；未配置时账号页与云卡片会明确提示，下载功能不受影响。

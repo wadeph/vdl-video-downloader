@@ -1,8 +1,13 @@
 package com.vdl.android
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -16,6 +21,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var downloadFragment: DownloadFragment
     private lateinit var libraryFragment: LibraryFragment
+
+    private val mediaPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,8 +70,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (savedInstanceState == null) {
+            requestMediaPermissionIfNeeded()
+        }
+        if (savedInstanceState == null) {
             handleSharedLink(intent)
         }
+    }
+
+    /** Android 10+ 的视频库需要读取权限，才能列出重装前已发布的视频。 */
+    private fun requestMediaPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_VIDEO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        val granted = ContextCompat.checkSelfPermission(this, permission) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) mediaPermissionLauncher.launch(permission)
     }
 
     override fun onNewIntent(intent: Intent) {
