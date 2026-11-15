@@ -24,6 +24,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var downloadFragment: DownloadFragment
     private lateinit var libraryFragment: LibraryFragment
 
+    /** 当前 Tab 的唯一真实来源；界面高亮与 Fragment 可见性都由它驱动。 */
+    private var currentTabId: Int = R.id.nav_download
+
     private val mediaPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -49,7 +52,7 @@ class MainActivity : AppCompatActivity() {
                 .add(R.id.fragment_container, libraryFragment, TAG_LIBRARY)
                 .hide(libraryFragment)
                 .hide(timelineFragment)
-                .commit()
+                .commitNow()
         } else {
             timelineFragment = fragmentManager.findFragmentByTag(TAG_TIMELINE)
                 as? TimelineFragment ?: TimelineFragment()
@@ -58,27 +61,21 @@ class MainActivity : AppCompatActivity() {
             libraryFragment = fragmentManager.findFragmentByTag(TAG_LIBRARY)
                 as? LibraryFragment ?: LibraryFragment()
         }
-        if (savedInstanceState == null) {
-            fragmentManager.executePendingTransactions()
-        }
 
         binding.bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
-                R.id.nav_timeline -> {
-                    showTab(timelineFragment, downloadFragment, libraryFragment)
-                    true
-                }
-                R.id.nav_download -> {
-                    showTab(downloadFragment, timelineFragment, libraryFragment)
-                    true
-                }
-                R.id.nav_library -> {
-                    showTab(libraryFragment, timelineFragment, downloadFragment)
+                R.id.nav_timeline, R.id.nav_download, R.id.nav_library -> {
+                    currentTabId = item.itemId
+                    applyTab(item.itemId)
                     true
                 }
                 else -> false
             }
         }
+
+        // 冷启动默认「下载」；重建/恢复时沿用上次的 Tab。
+        // 显式同步一次，避免底部高亮与页面内容不一致（选中项未变化时不会触发回调）。
+        selectTab(savedInstanceState?.getInt(KEY_CURRENT_TAB) ?: R.id.nav_download)
 
         if (savedInstanceState == null) {
             requestMediaPermissionIfNeeded()
@@ -86,6 +83,11 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             handleSharedLink(intent)
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_CURRENT_TAB, currentTabId)
     }
 
     /** Android 10+ 的视频库需要读取权限，才能列出重装前已发布的视频。 */
@@ -116,23 +118,53 @@ class MainActivity : AppCompatActivity() {
         downloadFragment.queueSharedLink(url)
     }
 
+    /**
+     * 切换 Tab 的唯一入口：先更新高亮，再同步 Fragment 可见性。
+     * 当高亮已经是目标项时不会触发选中回调，因此需要主动调用 [applyTab]。
+     */
+    private fun selectTab(itemId: Int) {
+        if (itemId != R.id.nav_timeline &&
+            itemId != R.id.nav_download &&
+            itemId != R.id.nav_library
+        ) {
+            return
+        }
+        currentTabId = itemId
+        if (binding.bottomNav.selectedItemId == itemId) {
+            applyTab(itemId)
+        } else {
+            binding.bottomNav.selectedItemId = itemId
+        }
+    }
+
+    /** 让 Fragment 可见性与 [itemId] 完全一致，重复调用结果相同。 */
+    private fun applyTab(itemId: Int) {
+        when (itemId) {
+            R.id.nav_timeline -> showTab(timelineFragment, downloadFragment, libraryFragment)
+            R.id.nav_download -> showTab(downloadFragment, timelineFragment, libraryFragment)
+            R.id.nav_library -> showTab(libraryFragment, timelineFragment, downloadFragment)
+        }
+    }
+
     private fun showTab(show: Fragment, vararg hide: Fragment) {
         val transaction = supportFragmentManager.beginTransaction().show(show)
         hide.forEach { transaction.hide(it) }
-        transaction.commit()
+        // 同步提交，避免快速切换时事务排队导致高亮与页面短暂错位。
+        transaction.commitNow()
     }
 
     fun openLibraryTab() {
-        binding.bottomNav.selectedItemId = R.id.nav_library
+        selectTab(R.id.nav_library)
     }
 
     fun openDownloadTab() {
-        binding.bottomNav.selectedItemId = R.id.nav_download
+        selectTab(R.id.nav_download)
     }
 
     companion object {
         const val EXTRA_SHARED_LINK = "shared_link"
 
+        private const val KEY_CURRENT_TAB = "current_tab_id"
         private const val TAG_TIMELINE = "timeline_fragment"
         private const val TAG_DOWNLOAD = "download_fragment"
         private const val TAG_LIBRARY = "library_fragment"
