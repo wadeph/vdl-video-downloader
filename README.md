@@ -35,11 +35,14 @@ Cloud Functions，代码与部署说明见 [cloud-backend/README.md](cloud-backe
 可逐条删除；动态只展示作品信息与原链接）。1.4.1 修复启动时页面与底部 Tab 选中状态不一致的问题：
 冷启动固定显示并高亮“下载”，重建与后台恢复时沿用上一次的 Tab。1.4.2 起安装包内置 Firebase
 配置（项目 `vdl-download`），账号登录、云备份与关注动态可直接使用；云端函数与规则需按
-`cloud-backend/README.md` 部署。以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
+`cloud-backend/README.md` 部署。1.4.3 起 Instagram 与 X 均可在应用内登录并自动保存 Cookie，
+YouTube 可在应用内粘贴 Cookie 头或 cURL（Google 禁止嵌入式登录）。以上版本与 1.3.0 使用同一
+调试签名，可直接覆盖安装。
 
-- 推荐安装包：[VDL-1.4.2-arm64.apk](VDL-1.4.2-arm64.apk)（arm64 手机，约 64 MB）
-- 通用安装包：[VDL-1.4.2.apk](VDL-1.4.2.apk)（含 armeabi-v7a / x86_64，约 156 MB）
-- 需要登录或验证：Instagram 可在应用内登录；YouTube / X 受限内容请导入 cookies.txt。
+- 推荐安装包：[VDL-1.4.3-arm64.apk](VDL-1.4.3-arm64.apk)（arm64 手机，约 64 MB）
+- 通用安装包：[VDL-1.4.3.apk](VDL-1.4.3.apk)（含 armeabi-v7a / x86_64，约 156 MB）
+- 需要登录或验证：Instagram / X 可在应用内登录并自动保存 Cookie；YouTube 请在设置页粘贴
+  Cookie 头或 cURL（也可继续导入 cookies.txt）。
 - VDL 账号与云端视频库需在构建时配置 Firebase（API Key / App ID / Project ID / Storage
   Bucket）并部署 `cloud-backend`；未配置时账号页与云卡片会明确提示，下载功能不受影响。
   配置步骤见 [android-app/README.md](android-app/README.md#配置真实后端账号--云端视频库)。

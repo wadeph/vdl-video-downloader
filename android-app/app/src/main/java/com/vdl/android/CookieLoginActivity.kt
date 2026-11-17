@@ -21,12 +21,13 @@ import com.vdl.android.data.CookieText
 import com.vdl.android.databinding.ActivityCookieLoginBinding
 
 /**
- * 应用内 Instagram 登录页：登录成功后把 WebView Cookie 转成 Netscape cookies.txt 返回。
- * 只保存 Cookie，不接触账号密码。
+ * 应用内平台登录页（Instagram / X）：登录成功后把 WebView Cookie 转成 Netscape 内容返回。
+ * 只保存 Cookie，不接触账号密码；YouTube 因 Google 禁止嵌入式登录，改用“粘贴 Cookie”入口。
  */
 class CookieLoginActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityCookieLoginBinding
+    private lateinit var platform: PlatformSpec
     private var autoSaveScheduled = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,6 +40,10 @@ class CookieLoginActivity : AppCompatActivity() {
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
+
+        platform = platformFor(intent.getStringExtra(EXTRA_PLATFORM))
+        binding.loginTitle.setText(platform.titleRes)
+        binding.loginHint.setText(platform.hintRes)
 
         binding.closeButton.setOnClickListener { finish() }
         binding.saveButton.setOnClickListener { saveCookies() }
@@ -72,7 +77,7 @@ class CookieLoginActivity : AppCompatActivity() {
                 binding.progress.isVisible = false
             }
         }
-        webView.loadUrl(LOGIN_URL)
+        webView.loadUrl(platform.loginUrl)
 
         onBackPressedDispatcher.addCallback(this) {
             if (webView.canGoBack()) webView.goBack() else finish()
@@ -82,8 +87,8 @@ class CookieLoginActivity : AppCompatActivity() {
     private fun saveCookies() {
         val header = captureCookieHeader()
         val cookieCount = header.split(';').count { it.isNotBlank() }
-        val hasSession = CookieText.hasInstagramSession(header)
-        Log.i(TAG, "captured $cookieCount cookies, hasSession=$hasSession")
+        val hasSession = platform.hasSession(header)
+        Log.i(TAG, "${platform.key}: captured $cookieCount cookies, hasSession=$hasSession")
 
         if (!hasSession) {
             Snackbar.make(
@@ -99,22 +104,21 @@ class CookieLoginActivity : AppCompatActivity() {
     private fun captureCookieHeader(): String {
         val manager = CookieManager.getInstance()
         return CookieText.mergeCookieHeaders(
-            COOKIE_URLS.mapNotNull { url -> manager.getCookie(url) },
+            platform.cookieUrls.mapNotNull { url -> manager.getCookie(url) },
         )
     }
 
     /** 登录完成并离开登录页后自动保存，避免用户忘记点右上角“保存”。 */
     private fun scheduleAutoSave(url: String?) {
         if (autoSaveScheduled || url.isNullOrBlank()) return
-        if (url.contains("/accounts/") || url.contains("/challenge")) return
-        val header = captureCookieHeader()
-        if (!CookieText.hasInstagramSession(header)) return
+        if (platform.blockedUrlFragments.any { url.contains(it) }) return
+        if (!platform.hasSession(captureCookieHeader())) return
 
         autoSaveScheduled = true
         binding.webView.postDelayed({
             if (isFinishing || isDestroyed) return@postDelayed
             val latest = captureCookieHeader()
-            if (CookieText.hasInstagramSession(latest)) {
+            if (platform.hasSession(latest)) {
                 commitCookies(latest)
             } else {
                 autoSaveScheduled = false
@@ -125,7 +129,10 @@ class CookieLoginActivity : AppCompatActivity() {
     private fun commitCookies(header: String) {
         setResult(
             RESULT_OK,
-            Intent().putExtra(EXTRA_COOKIE_TEXT, CookieText.toNetscape(header)),
+            Intent().putExtra(
+                EXTRA_COOKIE_TEXT,
+                CookieText.toNetscape(header, platform.domains),
+            ),
         )
         finish()
     }
@@ -141,18 +148,66 @@ class CookieLoginActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private data class PlatformSpec(
+        val key: String,
+        val titleRes: Int,
+        val hintRes: Int,
+        val loginUrl: String,
+        val cookieUrls: List<String>,
+        val domains: List<String>,
+        val hasSession: (String) -> Boolean,
+        /** 命中这些片段说明还停留在登录/验证页，不做自动保存。 */
+        val blockedUrlFragments: List<String>,
+    )
+
     companion object {
         const val EXTRA_COOKIE_TEXT = "cookie_text"
+        const val EXTRA_PLATFORM = "platform"
+        const val PLATFORM_INSTAGRAM = "instagram"
+        const val PLATFORM_X = "x"
+
         private const val TAG = "VDL"
-        private const val LOGIN_URL = "https://www.instagram.com/accounts/login/"
         private const val AUTO_SAVE_DELAY_MS = 800L
-        private val COOKIE_URLS = listOf(
-            "https://www.instagram.com/",
-            "https://www.instagram.com/accounts/login/",
-            "https://i.instagram.com/",
-        )
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+
+        private val INSTAGRAM = PlatformSpec(
+            key = PLATFORM_INSTAGRAM,
+            titleRes = R.string.login_title,
+            hintRes = R.string.login_hint,
+            loginUrl = "https://www.instagram.com/accounts/login/",
+            cookieUrls = listOf(
+                "https://www.instagram.com/",
+                "https://www.instagram.com/accounts/login/",
+                "https://i.instagram.com/",
+            ),
+            domains = listOf(".instagram.com"),
+            hasSession = CookieText::hasInstagramSession,
+            blockedUrlFragments = listOf("/accounts/", "/challenge"),
+        )
+
+        private val X = PlatformSpec(
+            key = PLATFORM_X,
+            titleRes = R.string.cookie_login_x_title,
+            hintRes = R.string.cookie_login_x_hint,
+            loginUrl = "https://x.com/i/flow/login",
+            cookieUrls = listOf(
+                "https://x.com/",
+                "https://twitter.com/",
+                "https://api.x.com/",
+            ),
+            domains = CookieText.X_DOMAINS,
+            hasSession = CookieText::hasXSession,
+            blockedUrlFragments = listOf(
+                "/i/flow/login",
+                "/i/flow/signup",
+                "/login",
+                "/account/access",
+            ),
+        )
+
+        private fun platformFor(key: String?): PlatformSpec =
+            if (key == PLATFORM_X) X else INSTAGRAM
     }
 }

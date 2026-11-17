@@ -23,15 +23,16 @@ Firestore + Cloud Functions；后端代码见 [`cloud-backend`](../cloud-backend
 自动分享给关注者（默认开启，可在个人主页关闭，可逐条删除；动态只含作品信息与原链接）。
 1.4.1 修复启动时页面内容与底部 Tab 高亮不一致：冷启动固定“下载”，重建/后台恢复沿用上次 Tab。
 1.4.2 安装包内置 Firebase 配置（项目 `vdl-download`），账号与社交入口不再显示“未配置”；
-云端函数与规则仍需按 `cloud-backend/README.md` 部署。
+云端函数与规则仍需按 `cloud-backend/README.md` 部署。1.4.3 支持 Instagram 与 X 应用内登录
+（自动保存 Cookie），YouTube 支持在应用内粘贴 Cookie 头或 cURL，不再需要传 cookies.txt 文件。
 以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
 
 ## 安装包
 
 | 文件 | 适用设备 | 大小 |
 | --- | --- | --- |
-| [`VDL-1.4.2-arm64.apk`](../VDL-1.4.2-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 64 MB |
-| [`VDL-1.4.2.apk`](../VDL-1.4.2.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
+| [`VDL-1.4.3-arm64.apk`](../VDL-1.4.3-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 64 MB |
+| [`VDL-1.4.3.apk`](../VDL-1.4.3.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
 
 系统要求：Android 8.0（API 26）及以上。
 
@@ -45,8 +46,8 @@ APK 为 debug 签名，可直接侧载安装：
 
 SHA-256：
 
-- arm64：`3D20ADD2C491D46D4CB412328D1AF08CB81759D483C069AB70DB14662F2A4175`
-- 通用：`0676221B67C9DCC3CAF2BA0D6D287CA326CC6150986A9F9A1113600A240F6F5E`
+- arm64：`A435786C2D422779D3D61979D63578F0C9E4065EC1F366E08DDE7D8DF038D408`
+- 通用：`59AF0AF33895474643BA2F4B923A37A94184B96319F77A3C7A303AAC86A98587`
 
 > 这两个安装包**已内置 Firebase 配置**（项目 `vdl-download`）：账号注册/登录、云备份与
 > 关注动态会在云端函数与规则部署完成后可用。1.4.1 及更早的安装包未内置配置，账号页会

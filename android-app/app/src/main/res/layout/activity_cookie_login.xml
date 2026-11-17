@@ -26,6 +26,7 @@
             app:tint="@color/vdl_on_surface_variant" />
 
         <TextView
+            android:id="@+id/login_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
@@ -66,6 +67,7 @@
         android:background="@color/vdl_surface" />
 
     <TextView
+        android:id="@+id/login_hint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/vdl_surface"

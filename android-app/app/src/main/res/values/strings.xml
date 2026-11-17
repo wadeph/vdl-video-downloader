@@ -132,8 +132,18 @@
     <string name="account_summary_signed_out">未登录 · 登录或注册</string>
     <string name="account_summary_signed_in">%1$s · %2$s</string>
     <string name="account_section">视频平台登录（可选）</string>
-    <string name="account_explanation">这里只用于下载受限内容，与上面的 VDL 账号完全独立。部分私密或需登录的视频需要平台 Cookie；Cookie 仅保存在本机，用于下载时向平台证明登录状态，请勿分享给他人。\n\nInstagram 可在应用内登录；YouTube 和 X 请用电脑浏览器导出 cookies.txt 后在这里导入。</string>
+    <string name="account_explanation">这里只用于下载受限内容，与上面的 VDL 账号完全独立。部分私密或需登录的视频需要平台 Cookie；Cookie 仅保存在本机，用于下载时向平台证明登录状态，请勿分享给他人。\n\nInstagram 与 X 可在应用内登录；YouTube 需在电脑浏览器登录后复制 Cookie 头，用上方“粘贴 Cookie 字符串”导入。</string>
     <string name="account_instagram_login">Instagram 应用内登录</string>
+    <string name="account_x_login">X 应用内登录</string>
+    <string name="account_paste_cookie">粘贴 Cookie 字符串</string>
+    <string name="cookie_login_x_title">登录 X</string>
+    <string name="cookie_login_x_hint">登录 X 后会自动保存会话 Cookie，仅保存在本机；不会保存账号密码。</string>
+    <string name="paste_cookie_title">粘贴 Cookie 或 cURL</string>
+    <string name="paste_cookie_message">从电脑浏览器复制请求头里的 Cookie 值，或整条 Copy as cURL 命令；无需传文件，内容只保存在本机。</string>
+    <string name="paste_cookie_hint">Cookie: name=value; … 或 curl \'https://…\' -H \'Cookie: …\'</string>
+    <string name="paste_cookie_empty">请先粘贴内容</string>
+    <string name="paste_cookie_invalid">没有识别到可用的登录 Cookie，请确认包含 SID / sessionid / auth_token</string>
+    <string name="cookie_saved_platform">已保存 %1$s 的 Cookie</string>
     <string name="account_import_cookies">导入 cookies.txt</string>
     <string name="account_remove_cookies">移除 Cookie</string>
     <string name="account_connected">已连接</string>

@@ -132,8 +132,18 @@
     <string name="account_summary_signed_out">Not signed in · Sign in or register</string>
     <string name="account_summary_signed_in">%1$s · %2$s</string>
     <string name="account_section">Platform sign-in (optional)</string>
-    <string name="account_explanation">This section is only for downloading restricted content and is completely separate from your VDL account above. Some private or login-required videos need platform cookies. Cookies are stored only on this device to prove your sign-in state while downloading; never share them.\n\nInstagram supports in-app sign-in. For YouTube and X, export cookies.txt from a desktop browser and import it here.</string>
+    <string name="account_explanation">This section is only for downloading restricted content and is completely separate from your VDL account above. Some private or login-required videos need platform cookies. Cookies are stored only on this device to prove your sign-in state while downloading; never share them.\n\nInstagram and X support in-app sign-in. For YouTube, copy the Cookie header from a desktop browser and use “Paste cookie string” above.</string>
     <string name="account_instagram_login">Instagram in-app sign-in</string>
+    <string name="account_x_login">X in-app sign-in</string>
+    <string name="account_paste_cookie">Paste cookie string</string>
+    <string name="cookie_login_x_title">Sign in to X</string>
+    <string name="cookie_login_x_hint">Session cookies are saved on this device after signing in. Your password is never stored.</string>
+    <string name="paste_cookie_title">Paste a cookie or cURL</string>
+    <string name="paste_cookie_message">Copy the Cookie value from your desktop browser’s request headers, or the whole “Copy as cURL” command. No file transfer needed; the content stays on this device.</string>
+    <string name="paste_cookie_hint">Cookie: name=value; … or curl \'https://…\' -H \'Cookie: …\'</string>
+    <string name="paste_cookie_empty">Paste something first</string>
+    <string name="paste_cookie_invalid">No usable sign-in cookie found. Make sure it contains SID / sessionid / auth_token.</string>
+    <string name="cookie_saved_platform">%1$s cookies saved</string>
     <string name="account_import_cookies">Import cookies.txt</string>
     <string name="account_remove_cookies">Remove cookies</string>
     <string name="account_connected">Connected</string>

@@ -101,4 +101,72 @@ class CookieTextTest {
             ".youtube.com\tTRUE\t/\tTRUE\t1800000000\tPREF\tvalue\n"
         assertTrue(CookieText.connectedPlatforms(text).isEmpty())
     }
+
+    @Test
+    fun xSessionNeedsAuthTokenAndCsrf() {
+        assertTrue(CookieText.hasXSession("auth_token=abc; ct0=csrf123; twid=u=1"))
+        assertFalse(CookieText.hasXSession("auth_token=abc; twid=u=1"))
+        assertFalse(CookieText.hasXSession("ct0=csrf123"))
+    }
+
+    @Test
+    fun youtubeSessionIsDetected() {
+        assertTrue(CookieText.hasYouTubeSession("PREF=hl=en; SID=secret"))
+        assertTrue(CookieText.hasYouTubeSession("LOGIN_INFO=value; VISITOR_INFO1_LIVE=x"))
+        assertFalse(CookieText.hasYouTubeSession("PREF=hl=en; VISITOR_INFO1_LIVE=x"))
+    }
+
+    @Test
+    fun netscapeCanCoverMultipleDomains() {
+        val text = CookieText.toNetscape("auth_token=abc; ct0=csrf", CookieText.X_DOMAINS)
+        assertTrue(text.contains(".x.com\tTRUE\t/\tTRUE\t"))
+        assertTrue(text.contains(".twitter.com\tTRUE\t/\tTRUE\t"))
+        assertTrue(text.contains("\tauth_token\tabc"))
+    }
+
+    @Test
+    fun mergeKeepsOtherPlatformsAndOverridesSameCookie() {
+        val existing = CookieText.toNetscape(
+            "SID=old; PREF=hl=en",
+            listOf(".youtube.com"),
+        )
+        val incoming = CookieText.toNetscape("SID=new", listOf(".youtube.com"))
+        val merged = CookieText.mergeNetscape(existing, incoming)
+
+        assertTrue(merged.contains("\tSID\tnew"))
+        assertFalse(merged.contains("\tSID\told"))
+        assertTrue(merged.contains("\tPREF\thl=en"))
+        assertEquals(1, merged.lineSequence().count { it.contains("\tSID\t") })
+    }
+
+    @Test
+    fun cookieHeaderIsExtractedFromDevToolsAndCurl() {
+        val header = "SID=abc; HSID=def; SSID=ghi"
+        assertEquals(header, CookieText.extractCookieHeader("Cookie: $header"))
+        assertEquals(
+            header,
+            CookieText.extractCookieHeader(
+                "curl 'https://www.youtube.com/' -H 'Cookie: $header' --compressed",
+            ),
+        )
+        assertEquals(header, CookieText.extractCookieHeader(header))
+        assertEquals("", CookieText.extractCookieHeader("   "))
+    }
+
+    @Test
+    fun platformIsInferredFromCookieHeader() {
+        assertEquals(
+            CookieText.PLATFORM_X,
+            CookieText.platformOf("auth_token=abc; ct0=csrf"),
+        )
+        assertEquals(
+            CookieText.PLATFORM_YOUTUBE,
+            CookieText.platformOf("SID=abc; PREF=hl=en"),
+        )
+        assertEquals(
+            CookieText.PLATFORM_INSTAGRAM,
+            CookieText.platformOf("sessionid=xyz; csrftoken=abc"),
+        )
+        assertEquals(null, CookieText.platformOf("PREF=hl=en"))
+    }
 }
