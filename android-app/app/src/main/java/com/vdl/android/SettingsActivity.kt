@@ -4,6 +4,11 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -65,10 +70,12 @@ class SettingsActivity : AppCompatActivity() {
         }
         binding.languageCard.setOnClickListener { showLanguageDialog() }
         binding.loginButton.setOnClickListener {
-            cookieLoginLauncher.launch(
-                Intent(this, CookieLoginActivity::class.java),
-            )
+            launchCookieLogin(CookieLoginActivity.PLATFORM_INSTAGRAM)
         }
+        binding.xLoginButton.setOnClickListener {
+            launchCookieLogin(CookieLoginActivity.PLATFORM_X)
+        }
+        binding.pasteCookieButton.setOnClickListener { showPasteCookieDialog() }
         binding.importButton.setOnClickListener {
             openCookieFile.launch(arrayOf("*/*"))
         }
@@ -152,34 +159,122 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun launchCookieLogin(platform: String) {
+        cookieLoginLauncher.launch(
+            Intent(this, CookieLoginActivity::class.java)
+                .putExtra(CookieLoginActivity.EXTRA_PLATFORM, platform),
+        )
+    }
+
+    /**
+     * 粘贴 Cookie 头或 cURL：在应用内直接生成 cookies.txt，避免把文件从电脑传到手机。
+     * YouTube 因 Google 禁止嵌入式登录，只能通过这里写入。
+     */
+    private fun showPasteCookieDialog() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.paste_cookie_hint)
+            minLines = 5
+            maxLines = 10
+            gravity = Gravity.TOP or Gravity.START
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            setTextColor(ContextCompat.getColor(context, R.color.vdl_on_surface))
+            setHintTextColor(ContextCompat.getColor(context, R.color.vdl_on_surface_variant))
+        }
+        val container = FrameLayout(this).apply {
+            val horizontal = (24 * resources.displayMetrics.density).toInt()
+            setPadding(horizontal, 8, horizontal, 0)
+            addView(
+                input,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.paste_cookie_title)
+            .setMessage(R.string.paste_cookie_message)
+            .setView(container)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save) { _, _ ->
+                applyPastedCookies(input.text?.toString().orEmpty())
+            }
+            .show()
+    }
+
+    private fun applyPastedCookies(raw: String) {
+        val text = raw.trim()
+        if (text.isEmpty()) {
+            Snackbar.make(binding.root, R.string.paste_cookie_empty, Snackbar.LENGTH_SHORT).show()
+            return
+        }
+        // 已经是 Netscape 内容时直接保存（按行内的域识别平台）。
+        if (text.contains('\t') && CookieText.isValid(text)) {
+            val platforms = CookieText.connectedPlatforms(text).joinToString(" / ")
+            saveCookies(text, platforms.ifBlank { null })
+            return
+        }
+
+        val header = CookieText.extractCookieHeader(text)
+        val platform = CookieText.platformOf(header)
+        if (platform == null) {
+            Snackbar.make(
+                binding.root,
+                R.string.paste_cookie_invalid,
+                Snackbar.LENGTH_LONG,
+            ).show()
+            return
+        }
+        val domains = when (platform) {
+            CookieText.PLATFORM_X -> CookieText.X_DOMAINS
+            CookieText.PLATFORM_YOUTUBE -> CookieText.YOUTUBE_DOMAINS
+            else -> listOf(".instagram.com")
+        }
+        saveCookies(CookieText.toNetscape(header, domains), platform)
+    }
+
     private fun importCookies(uri: Uri) {
         lifecycleScope.launch {
-            cookieStore.importFrom(uri)
-                .onSuccess {
-                    Snackbar.make(
-                        binding.root,
-                        R.string.cookie_imported_message,
-                        Snackbar.LENGTH_SHORT,
-                    ).show()
-                    refreshStatus()
-                }
-                .onFailure {
-                    Snackbar.make(
-                        binding.root,
-                        getString(R.string.cookie_import_failed, it.message ?: ""),
-                        Snackbar.LENGTH_LONG,
-                    ).show()
-                }
+            val text = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)
+                        ?.bufferedReader()
+                        ?.use { it.readText() }
+                }.getOrNull()
+            }
+            if (text.isNullOrBlank()) {
+                Snackbar.make(
+                    binding.root,
+                    getString(R.string.cookie_import_failed, ""),
+                    Snackbar.LENGTH_LONG,
+                ).show()
+                return@launch
+            }
+            applyPastedCookies(text)
         }
     }
 
-    private fun saveCookies(text: String) {
+    /** 写入 Cookie；已有内容时按键合并，避免登录第二个平台时覆盖第一个。 */
+    private fun saveCookies(text: String, platformLabel: String? = null) {
         lifecycleScope.launch {
-            cookieStore.saveText(text)
+            val merged = withContext(Dispatchers.IO) {
+                val existing = if (cookieStore.cookieFile.isFile) {
+                    cookieStore.cookieFile.readText()
+                } else {
+                    ""
+                }
+                if (CookieText.isValid(existing)) {
+                    CookieText.mergeNetscape(existing, text)
+                } else {
+                    text
+                }
+            }
+            cookieStore.saveText(merged)
                 .onSuccess {
                     Snackbar.make(
                         binding.root,
-                        R.string.cookie_imported_message,
+                        platformLabel?.let { getString(R.string.cookie_saved_platform, it) }
+                            ?: getString(R.string.cookie_imported_message),
                         Snackbar.LENGTH_SHORT,
                     ).show()
                     refreshStatus()

@@ -12,6 +12,11 @@
         android:title="@string/open_original" />
 
     <item
+        android:id="@+id/action_share_followers"
+        android:icon="@drawable/ic_person"
+        android:title="@string/share_to_followers" />
+
+    <item
         android:id="@+id/action_backup"
         android:icon="@drawable/ic_cloud_upload"
         android:title="@string/backup_to_cloud" />

@@ -9,8 +9,88 @@
     <string name="share_invalid_ok">Got it</string>
     <string name="download_in_progress">A download is already in progress. Please try again later.</string>
 
+    <string name="tab_timeline">Timeline</string>
     <string name="tab_download">Download</string>
     <string name="tab_library">Library</string>
+
+    <string name="timeline_title">Timeline</string>
+    <string name="timeline_summary">Downloaded videos appear here by date</string>
+    <string name="timeline_summary_count">%1$d videos · tap the button to share</string>
+    <string name="timeline_day_header">%1$s · %2$d</string>
+    <string name="timeline_today">Today</string>
+    <string name="timeline_yesterday">Yesterday</string>
+    <string name="timeline_share">Share %1$s</string>
+    <string name="timeline_play">Play %1$s</string>
+    <string name="timeline_empty_title">Your timeline is empty</string>
+    <string name="timeline_empty_subtitle">Downloaded videos appear here by date. Tap the button on a row to share it right away.</string>
+
+    <string name="zero_count">0</string>
+    <string name="account_profile_entry">Profile</string>
+    <string name="profile_title">Profile</string>
+    <string name="profile_edit">Edit profile</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_saved">Profile updated</string>
+    <string name="profile_setup_title">Set up your public profile</string>
+    <string name="profile_no_name">No display name</string>
+    <string name="profile_handle_missing">No username yet</string>
+    <string name="profile_handle_label">Username</string>
+    <string name="profile_handle_helper">3–20 lowercase letters, digits or underscores; unique</string>
+    <string name="profile_display_name_label">Display name</string>
+    <string name="profile_display_name_required">Enter a display name</string>
+    <string name="profile_bio_label">Bio (optional)</string>
+    <string name="profile_followers">Followers</string>
+    <string name="profile_following">Following</string>
+    <string name="profile_posts">Posts</string>
+    <string name="profile_share_switch">Share downloads to followers</string>
+    <string name="profile_share_hint">Shared automatically once a download is backed up to the cloud. Only video details and the original link are shown.</string>
+    <string name="profile_share_hint_no_handle">Choose a username before enabling sharing.</string>
+    <string name="profile_my_posts">My shared posts</string>
+    <string name="profile_posts_empty">Nothing shared yet</string>
+    <string name="profile_find_people">Find people</string>
+    <string name="profile_not_signed_in">Sign in to your VDL account first</string>
+
+    <string name="handle_error_empty">Enter a username</string>
+    <string name="handle_error_length">Username must be 3–20 characters</string>
+    <string name="handle_error_charset">Use lowercase letters, digits and underscores only</string>
+    <string name="handle_error_reserved">That username is reserved. Try another one.</string>
+    <string name="handle_taken">That username is already taken</string>
+
+    <string name="follow_action">Follow</string>
+    <string name="following_action">Following</string>
+    <string name="unfollow_confirm_title">Unfollow?</string>
+    <string name="unfollow_confirm_message">You will stop seeing posts from @%1$s.</string>
+
+    <string name="social_followers_title">Followers</string>
+    <string name="social_following_title">Following</string>
+    <string name="social_search_title">Find people</string>
+    <string name="social_search_hint">Search username</string>
+    <string name="social_search_action">Search</string>
+    <string name="social_search_prompt">Type at least 2 characters</string>
+    <string name="social_search_empty">No accounts found</string>
+    <string name="social_list_empty">Nobody here yet</string>
+    <string name="social_user_meta">@%1$s · %2$s followers</string>
+
+    <string name="feed_shared_by">Shared by @%1$s</string>
+    <string name="feed_shared_at">Shared %1$s</string>
+    <string name="feed_open_original">Open original post %1$s</string>
+    <string name="feed_delete_post">Delete shared post %1$s</string>
+    <string name="feed_delete_confirm_title">Delete this post?</string>
+    <string name="feed_delete_confirm_message">It disappears from your followers’ timelines. The video stays in your library.</string>
+    <string name="feed_empty_title">Your feed is empty</string>
+    <string name="feed_empty_subtitle">Follow people to see the videos they download and share.</string>
+    <string name="feed_empty_signed_out_title">Sign in to see your feed</string>
+    <string name="feed_empty_signed_out_subtitle">Sign in with a VDL account to follow people and share your downloads.</string>
+    <string name="feed_empty_error_title">Couldn’t load the feed</string>
+    <string name="feed_sign_in">Sign in</string>
+    <string name="feed_find_people">Find people</string>
+
+    <string name="timeline_mode_following">Following</string>
+    <string name="timeline_mode_mine">My downloads</string>
+    <string name="timeline_summary_following">%1$d posts</string>
+
+    <string name="share_to_followers">Share to followers</string>
+    <string name="share_to_followers_done">Shared to your followers</string>
+    <string name="share_to_followers_disabled">Sharing to followers is turned off in your profile</string>
 
     <string name="download_heading">Paste a link to save a video</string>
     <string name="download_support">Supports YouTube Shorts, Instagram Reels and X</string>
@@ -52,8 +132,18 @@
     <string name="account_summary_signed_out">Not signed in · Sign in or register</string>
     <string name="account_summary_signed_in">%1$s · %2$s</string>
     <string name="account_section">Platform sign-in (optional)</string>
-    <string name="account_explanation">This section is only for downloading restricted content and is completely separate from your VDL account above. Some private or login-required videos need platform cookies. Cookies are stored only on this device to prove your sign-in state while downloading; never share them.\n\nInstagram supports in-app sign-in. For YouTube and X, export cookies.txt from a desktop browser and import it here.</string>
+    <string name="account_explanation">This section is only for downloading restricted content and is completely separate from your VDL account above. Some private or login-required videos need platform cookies. Cookies are stored only on this device to prove your sign-in state while downloading; never share them.\n\nInstagram and X support in-app sign-in. For YouTube, copy the Cookie header from a desktop browser and use “Paste cookie string” above.</string>
     <string name="account_instagram_login">Instagram in-app sign-in</string>
+    <string name="account_x_login">X in-app sign-in</string>
+    <string name="account_paste_cookie">Paste cookie string</string>
+    <string name="cookie_login_x_title">Sign in to X</string>
+    <string name="cookie_login_x_hint">Session cookies are saved on this device after signing in. Your password is never stored.</string>
+    <string name="paste_cookie_title">Paste a cookie or cURL</string>
+    <string name="paste_cookie_message">Copy the Cookie value from your desktop browser’s request headers, or the whole “Copy as cURL” command. No file transfer needed; the content stays on this device.</string>
+    <string name="paste_cookie_hint">Cookie: name=value; … or curl \'https://…\' -H \'Cookie: …\'</string>
+    <string name="paste_cookie_empty">Paste something first</string>
+    <string name="paste_cookie_invalid">No usable sign-in cookie found. Make sure it contains SID / sessionid / auth_token.</string>
+    <string name="cookie_saved_platform">%1$s cookies saved</string>
     <string name="account_import_cookies">Import cookies.txt</string>
     <string name="account_remove_cookies">Remove cookies</string>
     <string name="account_connected">Connected</string>

@@ -2,6 +2,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { onCall } from "firebase-functions/v2/https";
 import { requireRecentAuthentication, requireUid } from "../errors";
 import { db } from "../firebase";
+import { purgeSocialForAccount } from "../social";
 import { accountDeletionPath } from "../usage";
 import { purgeVideo } from "./deleteVideo";
 
@@ -37,6 +38,7 @@ export const deleteAccountCloudData = onCall(
       }
     }
     // Release only each record's quota; never blindly zero shared counters.
-    return { deletedVideos };
+    const social = await purgeSocialForAccount(uid);
+    return { deletedVideos, ...social };
   },
 );

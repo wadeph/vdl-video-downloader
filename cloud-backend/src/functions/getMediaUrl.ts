@@ -33,7 +33,8 @@ export const getMediaUrl = onCall(async (request) => {
     throw new HttpsError("failed-precondition", "云端文件路径缺失。");
   }
 
-  const url = await signedReadUrl(storagePath, limits.playbackUrlTtlMinutes);
+  const generation = typeof video.storageGeneration === "string" ? video.storageGeneration : undefined;
+  const url = await signedReadUrl(storagePath, limits.playbackUrlTtlMinutes, generation);
   const thumbnailPath = typeof video.thumbnailPath === "string"
     ? video.thumbnailPath
     : "";

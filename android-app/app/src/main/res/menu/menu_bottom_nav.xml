@@ -2,7 +2,13 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item
+        android:id="@+id/nav_timeline"
+        android:icon="@drawable/ic_timeline"
+        android:title="@string/tab_timeline" />
+
+    <item
         android:id="@+id/nav_download"
+        android:checkable="true"
         android:checked="true"
         android:icon="@drawable/ic_download"
         android:title="@string/tab_download" />

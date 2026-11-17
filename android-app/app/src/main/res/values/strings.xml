@@ -9,8 +9,88 @@
     <string name="share_invalid_ok">知道了</string>
     <string name="download_in_progress">当前正在下载，请稍后再试。</string>
 
+    <string name="tab_timeline">时间轴</string>
     <string name="tab_download">下载</string>
     <string name="tab_library">视频库</string>
+
+    <string name="timeline_title">时间轴</string>
+    <string name="timeline_summary">下载完成的视频会按日期显示在这里</string>
+    <string name="timeline_summary_count">%1$d 个视频 · 点右侧按钮分享</string>
+    <string name="timeline_day_header">%1$s · %2$d</string>
+    <string name="timeline_today">今天</string>
+    <string name="timeline_yesterday">昨天</string>
+    <string name="timeline_share">分享 %1$s</string>
+    <string name="timeline_play">播放 %1$s</string>
+    <string name="timeline_empty_title">时间轴还是空的</string>
+    <string name="timeline_empty_subtitle">下载完成的视频会按日期显示在这里，点右侧按钮立即分享。</string>
+
+    <string name="zero_count">0</string>
+    <string name="account_profile_entry">个人主页</string>
+    <string name="profile_title">个人主页</string>
+    <string name="profile_edit">编辑资料</string>
+    <string name="profile_save">保存</string>
+    <string name="profile_saved">资料已更新</string>
+    <string name="profile_setup_title">设置你的公开资料</string>
+    <string name="profile_no_name">未设置显示名称</string>
+    <string name="profile_handle_missing">尚未设置账号名</string>
+    <string name="profile_handle_label">账号名</string>
+    <string name="profile_handle_helper">3–20 位小写字母、数字或下划线，全局唯一</string>
+    <string name="profile_display_name_label">显示名称</string>
+    <string name="profile_display_name_required">请填写显示名称</string>
+    <string name="profile_bio_label">简介（可选）</string>
+    <string name="profile_followers">关注者</string>
+    <string name="profile_following">关注中</string>
+    <string name="profile_posts">分享</string>
+    <string name="profile_share_switch">分享下载到关注者</string>
+    <string name="profile_share_hint">下载完成并备份到云端后会自动分享；只展示作品信息与原链接。</string>
+    <string name="profile_share_hint_no_handle">设置账号名后才能开启分享。</string>
+    <string name="profile_my_posts">我分享的动态</string>
+    <string name="profile_posts_empty">还没有分享任何动态</string>
+    <string name="profile_find_people">找人关注</string>
+    <string name="profile_not_signed_in">请先登录 VDL 账号</string>
+
+    <string name="handle_error_empty">请填写账号名</string>
+    <string name="handle_error_length">账号名需为 3–20 个字符</string>
+    <string name="handle_error_charset">只能使用小写字母、数字和下划线</string>
+    <string name="handle_error_reserved">该账号名已被保留，请换一个</string>
+    <string name="handle_taken">该账号名已被占用，请换一个</string>
+
+    <string name="follow_action">关注</string>
+    <string name="following_action">已关注</string>
+    <string name="unfollow_confirm_title">取消关注？</string>
+    <string name="unfollow_confirm_message">取消关注 @%1$s 后，将不再收到对方的动态。</string>
+
+    <string name="social_followers_title">关注者</string>
+    <string name="social_following_title">关注中</string>
+    <string name="social_search_title">找人关注</string>
+    <string name="social_search_hint">搜索账号名</string>
+    <string name="social_search_action">搜索</string>
+    <string name="social_search_prompt">输入账号名（至少 2 个字符）</string>
+    <string name="social_search_empty">没有找到账号</string>
+    <string name="social_list_empty">还没有人</string>
+    <string name="social_user_meta">@%1$s · %2$s 位关注者</string>
+
+    <string name="feed_shared_by">由 @%1$s 分享</string>
+    <string name="feed_shared_at">分享于 %1$s</string>
+    <string name="feed_open_original">打开原帖 %1$s</string>
+    <string name="feed_delete_post">删除分享 %1$s</string>
+    <string name="feed_delete_confirm_title">删除这条分享？</string>
+    <string name="feed_delete_confirm_message">删除后，关注者的动态里也会移除这条分享；视频本身仍保留在你的视频库。</string>
+    <string name="feed_empty_title">关注动态还是空的</string>
+    <string name="feed_empty_subtitle">关注一些人后，他们下载并分享的视频会显示在这里。</string>
+    <string name="feed_empty_signed_out_title">登录后查看关注动态</string>
+    <string name="feed_empty_signed_out_subtitle">使用 VDL 账号登录，即可关注他人并分享自己的下载。</string>
+    <string name="feed_empty_error_title">暂时无法加载动态</string>
+    <string name="feed_sign_in">登录</string>
+    <string name="feed_find_people">找人关注</string>
+
+    <string name="timeline_mode_following">关注动态</string>
+    <string name="timeline_mode_mine">我的下载</string>
+    <string name="timeline_summary_following">共 %1$d 条动态</string>
+
+    <string name="share_to_followers">分享到关注者</string>
+    <string name="share_to_followers_done">已分享到关注者的动态</string>
+    <string name="share_to_followers_disabled">已在个人主页关闭“分享下载到关注者”</string>
 
     <string name="download_heading">粘贴链接，保存视频</string>
     <string name="download_support">支持 YouTube Shorts、Instagram Reels 和 X</string>
@@ -52,8 +132,18 @@
     <string name="account_summary_signed_out">未登录 · 登录或注册</string>
     <string name="account_summary_signed_in">%1$s · %2$s</string>
     <string name="account_section">视频平台登录（可选）</string>
-    <string name="account_explanation">这里只用于下载受限内容，与上面的 VDL 账号完全独立。部分私密或需登录的视频需要平台 Cookie；Cookie 仅保存在本机，用于下载时向平台证明登录状态，请勿分享给他人。\n\nInstagram 可在应用内登录；YouTube 和 X 请用电脑浏览器导出 cookies.txt 后在这里导入。</string>
+    <string name="account_explanation">这里只用于下载受限内容，与上面的 VDL 账号完全独立。部分私密或需登录的视频需要平台 Cookie；Cookie 仅保存在本机，用于下载时向平台证明登录状态，请勿分享给他人。\n\nInstagram 与 X 可在应用内登录；YouTube 需在电脑浏览器登录后复制 Cookie 头，用上方“粘贴 Cookie 字符串”导入。</string>
     <string name="account_instagram_login">Instagram 应用内登录</string>
+    <string name="account_x_login">X 应用内登录</string>
+    <string name="account_paste_cookie">粘贴 Cookie 字符串</string>
+    <string name="cookie_login_x_title">登录 X</string>
+    <string name="cookie_login_x_hint">登录 X 后会自动保存会话 Cookie，仅保存在本机；不会保存账号密码。</string>
+    <string name="paste_cookie_title">粘贴 Cookie 或 cURL</string>
+    <string name="paste_cookie_message">从电脑浏览器复制请求头里的 Cookie 值，或整条 Copy as cURL 命令；无需传文件，内容只保存在本机。</string>
+    <string name="paste_cookie_hint">Cookie: name=value; … 或 curl \'https://…\' -H \'Cookie: …\'</string>
+    <string name="paste_cookie_empty">请先粘贴内容</string>
+    <string name="paste_cookie_invalid">没有识别到可用的登录 Cookie，请确认包含 SID / sessionid / auth_token</string>
+    <string name="cookie_saved_platform">已保存 %1$s 的 Cookie</string>
     <string name="account_import_cookies">导入 cookies.txt</string>
     <string name="account_remove_cookies">移除 Cookie</string>
     <string name="account_connected">已连接</string>

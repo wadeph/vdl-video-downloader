@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VDL 短片下载 · 产品需求文档 v1.0（基线 1.4.0）</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --ink: #17212b;
+    --muted: #5b6875;
+    --line: #e1e6ec;
+    --brand: #2f6fed;
+    --brand-soft: #eaf1ff;
+    --warn: #b26a00;
+    --warn-soft: #fff5e2;
+    --danger: #b3261e;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    line-height: 1.75;
+    font-size: 15px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 24px 96px; }
+  header.hero {
+    background: linear-gradient(135deg, #1b2a44 0%, #2f4f8f 55%, #2f6fed 100%);
+    color: #fff;
+    border-radius: 20px;
+    padding: 34px 34px 28px;
+    box-shadow: 0 18px 44px rgba(23, 33, 43, 0.18);
+  }
+  header.hero .kicker {
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    opacity: 0.78;
+  }
+  header.hero h1 { margin: 8px 0 6px; font-size: 30px; line-height: 1.35; }
+  header.hero p { margin: 0; color: rgba(255,255,255,0.86); max-width: 760px; }
+  .meta-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin-top: 20px;
+  }
+  .meta-grid div {
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+  nav.toc {
+    margin: 26px 0 8px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px 22px;
+  }
+  nav.toc h2 { margin: 0 0 10px; font-size: 15px; color: var(--muted); font-weight: 600; }
+  nav.toc ol { margin: 0; padding-left: 20px; columns: 2; column-gap: 40px; }
+  nav.toc li { margin: 4px 0; break-inside: avoid; }
+  nav.toc a { color: var(--ink); text-decoration: none; border-bottom: 1px dashed transparent; }
+  nav.toc a:hover { color: var(--brand); border-bottom-color: var(--brand); }
+  section {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 26px 30px;
+    margin-top: 18px;
+  }
+  h2 {
+    font-size: 21px;
+    margin: 0 0 14px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--brand-soft);
+    scroll-margin-top: 16px;
+  }
+  h3 { font-size: 16px; margin: 24px 0 10px; }
+  h4 { font-size: 14px; margin: 16px 0 6px; color: var(--muted); }
+  p { margin: 8px 0; }
+  ul, ol { margin: 8px 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 18px;
+    font-size: 13.5px;
+    background: #fff;
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #f2f5f9; font-weight: 600; }
+  code {
+    background: #f1f3f6;
+    border-radius: 5px;
+    padding: 1px 5px;
+    font-size: 13px;
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  }
+  .req {
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--brand);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin: 16px 0;
+    background: #fcfdff;
+  }
+  .req h3 { margin: 0 0 6px; font-size: 16px; }
+  .req .purpose { color: var(--muted); margin: 0 0 10px; font-size: 13.5px; }
+  .req dl { margin: 0; }
+  .req dt { font-weight: 600; font-size: 13px; margin-top: 10px; color: #2a3a4c; }
+  .req dd { margin: 3px 0 0; font-size: 13.8px; }
+  .pill {
+    display: inline-block;
+    font-size: 11.5px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    margin-left: 8px;
+    vertical-align: 2px;
+  }
+  .pill.p1 { background: #f1f2f4; color: #55606d; }
+  .flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 14px 0;
+    font-size: 13px;
+  }
+  .flow .node {
+    border: 1px solid var(--line);
+    background: #fbfcfe;
+    border-radius: 10px;
+    padding: 7px 11px;
+  }
+  .flow .arrow { color: var(--muted); }
+  .state-map {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 12px 0;
+  }
+  .state-map .st {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 13px;
+    background: #fbfcfe;
+  }
+  .state-map .st.terminal { background: #f3f7f3; border-color: #cfe3d2; }
+  .state-map .st.fail { background: #fdf3f2; border-color: #f0cfcb; }
+  .note {
+    background: var(--warn-soft);
+    border: 1px solid #f2ddb8;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-size: 13.5px;
+    margin: 12px 0;
+  }
+  .note strong { color: var(--warn); }
+  .assume { color: var(--warn); font-weight: 600; }
+  .tbd { color: var(--danger); font-weight: 600; }
+  footer { margin-top: 26px; color: var(--muted); font-size: 12.5px; text-align: center; }
+  @media (max-width: 720px) {
+    .wrap { padding: 18px 12px 64px; }
+    section { padding: 20px 16px; }
+    nav.toc ol { columns: 1; }
+    header.hero { padding: 24px 20px; }
+  }
+  @media print {
+    body { background: #fff; }
+    nav.toc { display: none; }
+    section { break-inside: avoid-page; border-color: #ccc; }
+    header.hero { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="kicker">Product Requirements Document</div>
+  <h1>VDL 短片下载 · 产品需求文档</h1>
+  <p>面向 Instagram Reel / YouTube Shorts / X 视频的本地下载与分享应用，包含 Android 客户端、
+    可选的 VDL 账号与云端视频库，以及关注关系与关注动态。</p>
+  <div class="meta-grid">
+    <div><strong>文档版本</strong><br />v1.0</div>
+    <div><strong>产品基线</strong><br />Android 1.4.0（versionCode 23）</div>
+    <div><strong>平台</strong><br />Android 8.0+（重点 10+）；命令行工具</div>
+    <div><strong>文档状态</strong><br />已实现能力整理，可交付开发</div>
+    <div><strong>读者</strong><br />客户端、服务端、测试、设计</div>
+    <div><strong>日期</strong><br />2026-11-10</div>
+  </div>
+</header>
+
+<nav class="toc">
+  <h2>目录</h2>
+  <ol>
+    <li><a href="#bg">背景与目标</a></li>
+    <li><a href="#roles">用户与角色</a></li>
+    <li><a href="#model">产品模型与对象状态</a></li>
+    <li><a href="#scope">范围与优先级</a></li>
+    <li><a href="#fr-download">功能需求：链接与下载</a></li>
+    <li><a href="#fr-library">功能需求：本地视频与视频库</a></li>
+    <li><a href="#fr-timeline">功能需求：时间轴</a></li>
+    <li><a href="#fr-account">功能需求：账号与云端</a></li>
+    <li><a href="#fr-social">功能需求：资料、关注与动态</a></li>
+    <li><a href="#fr-settings">功能需求：设置、Cookie 与系统集成</a></li>
+    <li><a href="#rules">共享规则</a></li>
+    <li><a href="#open">待决问题</a></li>
+  </ol>
+</nav>
+
+<section id="bg">
+  <h2>1. 背景与目标</h2>
+  <p>用户常在 Instagram、YouTube、X 上看到想留存的短视频，但平台内没有可靠的离线保存方式，
+    第三方网页工具又常带广告、水印或要求上传链接到陌生服务器。</p>
+  <p>产品决策：在设备本地完成解析与下载（不经过自有服务器中转视频文件），把下载结果直接放进
+    系统可见的媒体库；对希望跨设备保存的用户提供可选的私有云备份；对希望与朋友分享发现的用户
+    提供关注关系与“关注动态”。</p>
+  <h3>目标（可观察结果）</h3>
+  <ul>
+    <li>用户粘贴一条受支持的链接后，能在应用内看到进度并在视频库/文件管理器中找到该视频。</li>
+    <li>需要登录的内容（私密帖、受限视频）在用户提供平台 Cookie 后可以完成下载，且失败时能明确知道是“登录/Cookie 问题”而不是“网络问题”。</li>
+    <li>登录用户换机后，可以在新设备上看到并取回自己备份过的视频。</li>
+    <li>用户可以拥有一个公开账号名，关注他人，并在“关注动态”中看到对方新下载并分享的视频，点开回到原帖。</li>
+  </ul>
+  <p class="note"><strong>前提约束：</strong>社交与云备份依赖 Firebase 云服务。未配置云服务时，下载、本地视频库、
+    本地时间轴、分享文件等核心能力必须完全可用，社交入口需明确提示“云服务未配置”，不得崩溃或静默失败。</p>
+</section>
+
+<section id="roles">
+  <h2>2. 用户与角色</h2>
+  <table>
+    <thead>
+      <tr><th>角色</th><th>定义</th><th>能做什么</th><th>不能做什么</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>访客（未登录）</td>
+        <td>已安装应用、未登录 VDL 账号</td>
+        <td>下载视频、浏览/播放/分享本机视频、按日期查看“我的下载”、切换语言、导入平台 Cookie</td>
+        <td>云备份、跨设备同步、设置公开资料、关注他人、查看关注动态</td>
+      </tr>
+      <tr>
+        <td>登录用户</td>
+        <td>已登录 VDL 邮箱账号（邮箱可能未验证）</td>
+        <td>访客全部能力 + 云备份、云端删除、从云端取回视频</td>
+        <td>未设置账号名时不能开启“分享下载到关注者”</td>
+      </tr>
+      <tr>
+        <td>已设置资料的登录用户</td>
+        <td>已认领唯一 <code>@账号名</code></td>
+        <td>被搜索与关注、关注他人、分享动态、查看关注动态、删除自己的动态</td>
+        <td>查看他人云端文件、播放他人上传的视频文件</td>
+      </tr>
+      <tr>
+        <td>关注者</td>
+        <td>关注了某用户的登录用户</td>
+        <td>在其“关注动态”中看到该用户后续分享的视频条目，点开原帖</td>
+        <td>看到分享时间点之前的旧内容（不回填）；取关后不再收到新条目</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="model">
+  <h2>3. 产品模型与对象状态</h2>
+
+  <h3>3.1 核心对象</h3>
+  <table>
+    <thead>
+      <tr><th>对象</th><th>定义</th><th>关键属性</th><th>归属</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>视频（原始作品）</td>
+        <td>平台上的一个视频，由平台标识唯一确定</td>
+        <td>平台、平台视频 ID、标题、创作者、时长、点赞数、原帖链接、封面地址</td>
+        <td>平台</td>
+      </tr>
+      <tr>
+        <td>本机视频</td>
+        <td>下载完成并发布到系统媒体库的文件</td>
+        <td>文件名、大小、下载时间、上表元数据</td>
+        <td>本设备媒体库 <code>Movies/VDL</code></td>
+      </tr>
+      <tr>
+        <td>云端视频</td>
+        <td>登录用户备份到私有云端的副本</td>
+        <td>云端 ID、状态、大小、上传时间、哈希摘要、上表元数据</td>
+        <td>该 VDL 账号，其他账号不可见</td>
+      </tr>
+      <tr>
+        <td>公开资料</td>
+        <td>社交身份</td>
+        <td>账号名（唯一）、显示名称、简介、关注/关注者/分享计数、分享开关</td>
+        <td>该 VDL 账号；对登录用户可见（不含邮箱）</td>
+      </tr>
+      <tr>
+        <td>关注关系</td>
+        <td>“A 关注 B”</td>
+        <td>关注者、被关注者、建立时间</td>
+        <td>双方可见；同一对用户只能存在一条</td>
+      </tr>
+      <tr>
+        <td>动态</td>
+        <td>一次“下载完成并分享”的公开条目</td>
+        <td>视频元数据、分享时间、分享者账号名/显示名</td>
+        <td>作者可删；仅当时已关注该用户的关注者可见</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>3.2 下载任务状态</h3>
+  <div class="state-map">
+    <div class="st">准备中：解析链接与视频信息</div>
+    <div class="st">下载中：显示百分比、已下载大小、速度、剩余时间</div>
+    <div class="st terminal">已完成：已保存到视频库</div>
+    <div class="st terminal">已存在：不重复下载，定位到已有视频</div>
+    <div class="st terminal">已取消</div>
+    <div class="st fail">已中断：应用进程被系统终止，可重试</div>
+    <div class="st fail">失败：按原因分类提示，可重试</div>
+  </div>
+  <p>状态互斥，同一时刻每行只展示一种状态；结束后保留最后结果直到用户发起下一次下载或离开页面。
+    用户取消后不得留下半成品文件；进程被终止后必须能回到“已中断”并可继续重试。</p>
+
+  <h3>3.3 云端视频状态</h3>
+  <table>
+    <thead><tr><th>状态</th><th>含义</th><th>用户可见行为</th></tr></thead>
+    <tbody>
+      <tr><td>待上传</td><td>已预约容量，文件尚未确认完成</td><td>卡片显示“上传中/等待上传”，不提供云端播放</td></tr>
+      <tr><td>可用</td><td>文件已完整上传并通过校验</td><td>显示云标识，可播放/取回/删除；可分享到关注者</td></tr>
+      <tr><td>上传失败</td><td>网络、校验或配额等原因中断</td><td>卡片显示失败原因与“重试上传”</td></tr>
+      <tr><td>删除中</td><td>删除已确认，正在释放文件与容量</td><td>从列表移除或显示删除中，禁止再次操作</td></tr>
+      <tr><td>已删除</td><td>云端记录不存在</td><td>本机副本保留（若存在），卡片仅显示本机状态</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.4 动态生命周期</h3>
+  <div class="flow">
+    <span class="node">下载完成 + 云端备份成功</span>
+    <span class="arrow">→</span>
+    <span class="node">作者分享开关开启？</span>
+    <span class="arrow">是 →</span>
+    <span class="node">生成动态并投递到当前关注者的动态列表</span>
+    <span class="arrow">→</span>
+    <span class="node">关注者可查看（新关注者看不到历史）</span>
+  </div>
+  <p>动态可被以下任意事件移除：作者删除该动态；作者删除对应的云端视频；作者删除账号。
+    取关不会删除已投递的历史条目（见待决问题 Q2）。</p>
+</section>
+
+<section id="scope">
+  <h2>4. 范围与优先级</h2>
+  <h3>P0：必须完成的最小完整旅程</h3>
+  <ol>
+    <li>粘贴/分享一条受支持链接 → 下载 → 在视频库与系统文件管理器中可见 → 播放/分享文件。</li>
+    <li>下载受限内容失败时，能按提示导入平台 Cookie 后重试成功。</li>
+    <li>登录账号 → 自动云备份 → 在另一台设备取回。</li>
+    <li>设置账号名 → 关注他人 → 对方新下载并分享的视频出现在自己的关注动态中 → 点开原帖。</li>
+  </ol>
+  <h3>P1：支撑体验，缺失不阻断主流程</h3>
+  <ul>
+    <li>视频库搜索、平台筛选、日期筛选；下拉刷新；云端提示卡片随滚动收起。</li>
+    <li>时间轴的“我的下载”按日期分组、行内分享。</li>
+    <li>账号邮箱验证、找回密码、账号删除。</li>
+    <li>语言切换（跟随系统 / English / 中文）。</li>
+    <li>从其他应用分享链接到 VDL。</li>
+    <li>手动“分享到关注者”与“重试上传”。</li>
+  </ul>
+  <h3>明确不做（本期）</h3>
+  <ul>
+    <li>不做播放他人上传文件的授权播放；动态只提供原帖链接。</li>
+    <li>不做动态的点赞、评论、转发、@ 提及。</li>
+    <li>不做公开主页浏览、推荐、热门榜、举报与拉黑。</li>
+    <li>不做 Web 端与 iOS 客户端。</li>
+  </ul>
+</section>
+
+<section id="fr-download">
+  <h2>5. 功能需求：链接与下载</h2>
+
+  <div class="req">
+    <h3>FR-01 链接输入与平台识别<span class="pill">P0</span></h3>
+    <p class="purpose">让用户用最少的操作把一条平台链接变成一次下载任务。</p>
+    <dl>
+      <dt>入口</dt>
+      <dd>下载页输入框与“下载”按钮；或从其他应用通过系统分享发送链接到 VDL。</dd>
+      <dt>支持的链接</dt>
+      <dd>
+        YouTube：Shorts、普通视频、<code>youtu.be</code> 短链；<br />
+        Instagram：Reel、帖子 <code>/p/</code>、IGTV、分享短链（自动展开）；<br />
+        X：视频帖（<code>/status/…/video/1</code> 等带参形式）。<br />
+        命令行工具额外支持一次传入多个链接（空格、逗号、换行分隔），自动去重。
+      </dd>
+      <dt>规则</dt>
+      <dd>去除链接首尾空白与跟踪参数后规范化；无效链接在开始下载前归入“无效链接”列表，不得阻塞同一批次中的有效链接。</dd>
+      <dt>结果与状态</dt>
+      <dd>有效链接进入“准备中”，随后进入“下载中”；无效链接直接给出可理解的原因（不是链接、平台不支持、缺少视频 ID、短链无法展开）。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-02 下载执行、进度与后台保障<span class="pill">P0</span></h3>
+    <p class="purpose">下载过程可感知、可中断、不会因为切到后台而白费。</p>
+    <dl>
+      <dt>触发</dt>
+      <dd>用户点击下载，或在分享入口确认“下载到 VDL”。</dd>
+      <dt>处理规则</dt>
+      <dd>下载由应用级前台服务承载；离开应用、锁屏、切到其他应用时继续下载，通知栏显示进度。
+        文件先落到应用暂存区，完成后才发布到系统媒体库，避免相册出现半成品。</dd>
+      <dt>进度展示</dt>
+      <dd>百分比、已下载大小/总大小、速度、剩余时间；剩余时间未知时显示“正在计算剩余时间…”，
+        接近完成显示“即将完成…”。</dd>
+      <dt>取消</dt>
+      <dd>用户可随时取消；取消后任务标记“已取消”，删除暂存文件，不写入视频库。</dd>
+      <dt>结果</dt>
+      <dd>成功：状态“已保存到视频库”，卡片立即可见，并同步进入时间轴“我的下载”。
+        应用在后台被系统回收：重新打开后显示“下载已中断”，提供重试。</dd>
+      <dt>异常</dt>
+      <dd>存储空间不足、文件无法定位、后处理失败（音视频合并）均归为失败，并给出可执行建议。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-03 重复下载判定<span class="pill">P0</span></h3>
+    <p class="purpose">避免同一视频被重复保存与重复占用云端容量。</p>
+    <dl>
+      <dt>规则</dt>
+      <dd>以“平台 + 平台视频 ID”作为唯一标识。该视频已存在于本机视频库时，不重复下载，
+        界面显示“已下载此视频”，并定位到对应卡片/条目。</dd>
+      <dt>结果</dt>
+      <dd>不产生新文件；不触发云端上传；不产生新的动态。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-04 失败分类与自动重试<span class="pill">P0</span></h3>
+    <p class="purpose">让用户知道“下一步该做什么”，而不是只看到“网络错误”。</p>
+    <dl>
+      <dt>分类与提示</dt>
+      <dd>
+        <table>
+          <thead><tr><th>情形</th><th>提示要点</th><th>自动行为</th></tr></thead>
+          <tbody>
+            <tr><td>需要登录 / 401、403 / 鉴权失败</td><td>该内容需要登录；提示在应用内登录 Instagram 或导入 cookies.txt</td><td>若当前带了平台 Cookie，自动退回匿名请求重试一次</td></tr>
+            <tr><td>网络超时、连接失败</td><td>检查网络后重试</td><td>自动改用 IPv4 重试一次（部分移动网络 IPv6 不通）</td></tr>
+            <tr><td>人机验证</td><td>提示使用自己的账号 Cookie</td><td>无</td></tr>
+            <tr><td>内容已删除 / 不可用 / 地区限制</td><td>说明原因，继续处理其余链接</td><td>无</td></tr>
+            <tr><td>请求过多（429）</td><td>提示稍后重试或更换网络</td><td>无</td></tr>
+            <tr><td>缺少 ffmpeg / 后处理失败</td><td>说明需要音视频合并能力</td><td>无（客户端内置，正常不出现）</td></tr>
+            <tr><td>未产出文件</td><td>下载未完成，请重试</td><td>无</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>原则</dt>
+      <dd>错误提示必须包含“原因 + 可执行动作”；不得把鉴权失败描述为网络失败；自动重试最多各一次，避免放大请求。</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="fr-library">
+  <h2>6. 功能需求：本地视频与视频库</h2>
+
+  <div class="req">
+    <h3>FR-05 落盘位置与旧文件迁移<span class="pill">P0</span></h3>
+    <p class="purpose">下载结果要能被系统相册与文件管理器直接看到，并且卸载应用不丢失。</p>
+    <dl>
+      <dt>规则</dt>
+      <dd>Android 10 及以上：视频发布到系统媒体库 <code>Movies/VDL</code>，相册与文件管理器
+        （如谷歌“文件极客”）可直接浏览、播放、分享；卸载应用不删除这些文件。</dd>
+      <dt>兼容</dt>
+      <dd>Android 8/9 无媒体库写入能力，继续保存在应用专属目录
+        <code>Android/data/&lt;包名&gt;/files/Movies/VDL</code>，卸载时一并删除（需在设置/说明中告知）。</dd>
+      <dt>迁移</dt>
+      <dd>升级后首次进入视频库时，自动把旧版本遗留在应用目录中的视频迁移到媒体库并删除原文件；
+        迁移失败的文件继续以可播放形式展示，下次刷新再试。刚下载完成 2 分钟内的文件跳过迁移，避免与下载流程竞争。</dd>
+      <dt>异常</dt>
+      <dd>用户拒绝“照片和视频”读取权限时，仍可看到本次安装后下载的视频（应用自有文件），
+        但无法列出更早发布的条目；界面需提供授权引导，不得反复弹窗。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-06 视频库浏览、搜索与筛选<span class="pill">P1</span></h3>
+    <p class="purpose">让用户在积累较多视频后仍能快速找到目标。</p>
+    <dl>
+      <dt>布局</dt>
+      <dd>两列网格，3:4 卡片：封面（取视频首帧，失败时用平台封面/占位图）、标题、
+        创作者 · 平台、时长、大小、点赞数。顶部为搜索框与平台/日期筛选。</dd>
+      <dt>规则</dt>
+      <dd>按下载时间倒序；搜索匹配标题与创作者（不区分大小写）；平台筛选为多选；
+        日期筛选为“今天 / 最近 7 天 / 最近 30 天 / 全部”<span class="assume">[假设，以现有实现为准：日期区间选择]</span>。
+        多个条件为“且”关系；无结果时展示空状态与“清除筛选”。</dd>
+      <dt>云端提示</dt>
+      <dd>未登录或未配置云服务时，列表顶部展示可收起的提示卡片；向下浏览时自动收起，向上滚动时重新展开。</dd>
+      <dt>缩略图</dt>
+      <dd>本机视频优先取本地首帧并缓存；云端条目使用平台封面。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-07 视频卡片操作<span class="pill">P0</span></h3>
+    <p class="purpose">对单个视频的播放、分享、原帖跳转、云端与删除操作集中在一处。</p>
+    <dl>
+      <dt>入口</dt>
+      <dd>点击卡片播放（本机）；右上角 <code>⋯</code> 打开操作菜单。</dd>
+      <dt>菜单项与显示条件</dt>
+      <dd>
+        <table>
+          <thead><tr><th>操作</th><th>显示条件</th><th>行为</th></tr></thead>
+          <tbody>
+            <tr><td>分享文件</td><td>本机有可读副本</td><td>调起系统分享面板，附带视频文件</td></tr>
+            <tr><td>打开原帖</td><td>有原帖链接</td><td>用浏览器/对应 App 打开平台原帖</td></tr>
+            <tr><td>分享到关注者</td><td>已登录、该视频已成功备份到云端</td><td>立即发布动态；若个人主页关闭了分享开关，提示已关闭且不发布</td></tr>
+            <tr><td>备份到云端</td><td>已登录、本机有副本、云端尚不可用</td><td>加入上传队列，通知栏显示进度；失败可重试</td></tr>
+            <tr><td>删除本机副本</td><td>本机有副本</td><td>二次确认；仅删除本机文件与本地元数据，云端副本保留</td></tr>
+            <tr><td>删除云端视频</td><td>云端可用</td><td>二次确认，文案说明“从云端和所有设备移除，本机副本保留，无法撤销”</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>结果</dt>
+      <dd>删除本机后卡片若仍有云端副本，则转为“仅云端”状态并可重新取回；两者都删除后卡片消失。
+        删除云端视频时，其对应的动态与关注者动态副本一并移除。</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="fr-timeline">
+  <h2>7. 功能需求：时间轴</h2>
+
+  <div class="req">
+    <h3>FR-08 时间轴双视图<span class="pill">P0</span></h3>
+    <p class="purpose">在同一处同时满足“按时间回看自己的下载”和“看关注的人分享了什么”。</p>
+    <dl>
+      <dt>入口</dt>
+      <dd>底部导航最左侧“时间轴”；顶部两个切换：“关注动态”“我的下载”，默认“我的下载”。</dd>
+      <dt>我的下载</dt>
+      <dd>只包含本机可读取的视频，按日期分组：今天、昨天、更早日期（跟随系统区域格式）。
+        组内按时间倒序；每行展示封面、标题、创作者 · 平台、大小、点赞数；点击播放，右侧按钮分享文件。
+        顶部摘要显示“N 个视频”。</dd>
+      <dt>关注动态</dt>
+      <dd>见 FR-18。未登录、云服务未配置、未关注任何人、加载失败分别展示不同空状态与对应动作。</dd>
+      <dt>刷新</dt>
+      <dd>下拉刷新当前视图；新下载完成或删除视频后，“我的下载”实时更新，无需手动刷新。</dd>
+      <dt>空状态动作</dt>
+      <dd>“我的下载”为空 → 跳转下载页；“关注动态”未登录 → 去登录；未关注 → 去“找人关注”；加载失败 → 重试。</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="fr-account">
+  <h2>8. 功能需求：账号与云端</h2>
+
+  <div class="req">
+    <h3>FR-09 账号注册与登录<span class="pill">P0</span></h3>
+    <p class="purpose">账号只服务于云备份与社交；下载本身不要求登录。</p>
+    <dl>
+      <dt>入口</dt>
+      <dd>设置页“登录与账号”；关注动态空状态中的“登录”；视频库云提示卡片。</dd>
+      <dt>规则</dt>
+      <dd>邮箱 + 密码注册与登录；密码至少 6 位；邮箱格式校验；错误按类型提示
+        （邮箱已注册、密码错误、账号不存在、网络失败、尝试过多需稍后再试）。
+        登录后展示邮箱、验证状态与账号入口；下载页不因未登录而阻断。</dd>
+      <dt>结果</dt>
+      <dd>登录成功后视频库出现云端状态，自动开始同步已有云端视频；退出登录后清除本地可见的云端数据，
+        但本机视频保留。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-10 邮箱验证与找回密码<span class="pill">P1</span></h3>
+    <dl>
+      <dt>验证</dt>
+      <dd>注册后进入“验证邮箱”页，说明需前往邮箱点击链接；提供“重新发送”与“我已验证，刷新状态”；
+        未验证时账号页持续提示，但不影响下载、云备份与社交（产品决定：不阻断）。</dd>
+      <dt>找回密码</dt>
+      <dd>输入注册邮箱 → 发送重置邮件 → 展示“请检查邮箱”；邮件在外部页面完成重置，应用内不收集新密码。</dd>
+      <dt>异常</dt>
+      <dd>发送过于频繁时提示稍后再试；邮箱不存在时不暴露账号是否存在<span class="assume">[假设：统一提示“若该邮箱已注册，我们已发送邮件”]</span>。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-11 退出登录与删除账号<span class="pill">P1</span></h3>
+    <dl>
+      <dt>退出</dt>
+      <dd>二次确认；退出后保留本机视频与平台 Cookie。</dd>
+      <dt>删除账号</dt>
+      <dd>二次确认，文案说明将删除云端视频、动态、关注关系与公开资料，且不可撤销；
+        执行前要求最近一次身份验证（必要时要求重新输入密码）。</dd>
+      <dt>清理范围</dt>
+      <dd>云端视频文件与记录、用量与配额记录、自己发布的动态及所有关注者动态中的副本、
+        全部关注关系（并更新对方计数）、账号名占用、公开资料。若清理中途失败，需可重试并提示未完成项。</dd>
+      <dt>结果</dt>
+      <dd>成功后返回登录态为空；本机视频仍保留；账号名可被他人重新注册。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-12 云端备份与上传<span class="pill">P0</span></h3>
+    <p class="purpose">登录用户不必担心换机或误删本机文件。</p>
+    <dl>
+      <dt>触发</dt>
+      <dd>登录状态下下载完成自动加入备份队列；也可在卡片菜单手动“备份到云端”。</dd>
+      <dt>规则</dt>
+      <dd>上传前校验单文件大小上限与账号剩余容量；超限时明确提示“文件过大”或“空间不足，请删除云端视频后重试”。
+        上传期间显示进度；同一视频重复上传视为同一份（按内容摘要识别），不重复占用容量。
+        文件字节必须与预约大小一致，校验不一致视为失败并提示重新下载后再上传。</dd>
+      <dt>结果</dt>
+      <dd>成功后云端状态“可用”，视频库卡片出现云标识；若分享开关开启，自动生成动态（见 FR-18）。
+        失败时卡片显示“重试上传”，不影响本机播放。</dd>
+      <dt>异常</dt>
+      <dd>登录失效 → 提示重新登录；网络中断 → 保留失败状态可重试；云端记录存在不同版本 → 提示先删除云端记录。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-13 跨设备取回与云端删除<span class="pill">P0</span></h3>
+    <dl>
+      <dt>取回</dt>
+      <dd>在另一台设备登录后，云端视频出现在视频库；点击“取回本机”下载到本机媒体库，
+        标题、创作者、点赞数、原帖链接等元数据随视频恢复；已存在本机时提示“已下载此视频”。</dd>
+      <dt>云端删除</dt>
+      <dd>仅删除云端副本与记录；本机副本保留；其他设备下次刷新后该条目消失；
+        对应动态与关注者动态中的副本一并移除。操作不可撤销，需二次确认。</dd>
+      <dt>容量展示</dt>
+      <dd>账号页展示“已用 / 总容量”；接近上限时提示清理。</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="fr-social">
+  <h2>9. 功能需求：资料、关注与动态</h2>
+
+  <div class="req">
+    <h3>FR-14 公开资料与分享开关<span class="pill">P0</span></h3>
+    <p class="purpose">给用户一个可被搜索、可被关注的公开身份，并把“是否公开下载”交还给用户。</p>
+    <dl>
+      <dt>入口</dt>
+      <dd>设置 →“登录与账号”→ 个人主页；或关注动态中的引导。</dd>
+      <dt>字段与校验</dt>
+      <dd>
+        <table>
+          <thead><tr><th>字段</th><th>必填</th><th>规则</th><th>默认</th></tr></thead>
+          <tbody>
+            <tr><td>账号名</td><td>是（开启分享前必须设置）</td><td>3–20 位小写字母、数字或下划线；全局唯一；保留名不可用；输入时自动转小写并去掉前导 @</td><td>无</td></tr>
+            <tr><td>显示名称</td><td>是</td><td>1–40 个字符，去除控制字符与多余空白</td><td>取账号名</td></tr>
+            <tr><td>简介</td><td>否</td><td>最多 160 个字符</td><td>空</td></tr>
+            <tr><td>分享下载到关注者</td><td>否</td><td>开关；默认开启</td><td>开启</td></tr>
+          </tbody>
+        </table>
+      </dd>
+      <dt>规则</dt>
+      <dd>首次进入且未设置账号名时，自动弹出设置对话框（可取消，之后可随时编辑）。
+        账号名被占用时在输入框内提示“已被占用”；保留名提示“已被保留”。
+        修改账号名后，旧账号名立即释放，可被他人注册；关注关系不受影响。</dd>
+      <dt>结果</dt>
+      <dd>保存后立即生效；个人主页展示头像首字母、显示名称、@账号名、简介、关注/关注者/分享数，
+        以及“我分享的动态”列表（可逐条删除）。</dd>
+      <dt>隐私</dt>
+      <dd>社交接口永不返回邮箱；未设置账号名的账号不可被搜索。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-15 关注、关注者与找人<span class="pill">P0</span></h3>
+    <dl>
+      <dt>关注</dt>
+      <dd>在他人主页或列表中点“关注”即生效，按钮变为“已关注”；自己不能关注自己（自己的行不显示按钮）。
+        关注后开始接收对方后续分享；不回填历史动态。</dd>
+      <dt>取消关注</dt>
+      <dd>需二次确认，文案说明“将不再收到对方的动态”；确认后停止接收新动态，历史条目保留。</dd>
+      <dt>计数</dt>
+      <dd>被关注者关注者数 +1、关注者关注中数 +1；取关反向 -1，任何情况下不得为负。
+        重复关注/重复取关不改变计数。</dd>
+      <dt>找人关注</dt>
+      <dd>按账号名前缀搜索（至少 2 个字符），每页最多 20 条；结果展示头像首字母、显示名称、@账号名与关注者数，
+        并带关注按钮。空结果提示“没有找到账号”。</dd>
+      <dt>列表</dt>
+      <dd>“关注者”“关注中”列表可从他人生页或自己的主页进入；分页加载；行内可直接关注/取关；
+        点击行进入对方主页。</dd>
+      <dt>上限</dt>
+      <dd>单个账号关注数有上限（默认 2000，可由运营调整）；超限时提示“最多只能关注 N 个账号”。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-16 关注动态（自动分享与浏览）<span class="pill">P0</span></h3>
+    <p class="purpose">让关注者看到朋友新保存的视频，同时不暴露对方的云端文件。</p>
+    <dl>
+      <dt>发布规则</dt>
+      <dd>作者下载完成且云端备份成功，且个人主页分享开关为开启时，自动生成一条动态，
+        投递给此刻已关注该作者的全部关注者（单条动态最多投递 5000 人，超出部分不投递并记录）。
+        同一视频重复分享不产生第二条。分享失败不影响下载与备份结果，作者可通过卡片菜单手动“分享到关注者”重试。</dd>
+      <dt>动态内容</dt>
+      <dd>标题、创作者、平台、时长、点赞数、封面（平台原图）、原帖链接、分享者账号名/显示名、分享时间。
+        不包含云端文件地址或任何可直接播放他人文件的凭证。</dd>
+      <dt>浏览</dt>
+      <dd>“时间轴 → 关注动态”：按分享时间倒序，分页（每页 30 条），下拉刷新，滚动到底部自动加载更多。
+        每行展示封面、标题、创作者 · 平台、点赞数、“由 @账号名 分享 · 时间”；点击行或用浏览器打开原帖。
+        顶部摘要显示“共 N 条动态”。</dd>
+      <dt>作者管理</dt>
+      <dd>个人主页“我分享的动态”按时间倒序分页，可删除单条；删除后从所有关注者动态中移除，
+        视频本身仍保留在视频库与云端。</dd>
+      <dt>空状态</dt>
+      <dd>未登录：登录引导；云未配置：配置说明；未关注任何人：引导“找人关注”；加载失败：显示错误原因与重试。</dd>
+      <dt>边界</dt>
+      <dd>作者删除云端视频或删除账号时，动态与关注者副本同步移除；取关后不再收到新条目，已收到的保留。
+        关注者只能看到动态内容，不能访问作者的其他云端视频。</dd>
+    </dl>
+  </div>
+</section>
+
+<section id="fr-settings">
+  <h2>10. 功能需求：设置、Cookie 与系统集成</h2>
+
+  <div class="req">
+    <h3>FR-17 设置页与语言<span class="pill">P1</span></h3>
+    <dl>
+      <dt>结构</dt>
+      <dd>应用语言；登录与账号（VDL 账号 + 视频平台登录）；关于（版本号与“使用 yt-dlp 与 ffmpeg 在设备本地完成下载”说明）。</dd>
+      <dt>语言</dt>
+      <dd>三选一：跟随系统、English、中文（简体）；选择后立即生效并持久保存，重启后保持。
+        所有界面文案、日期格式、数字缩写随语言切换。</dd>
+      <dt>结果</dt>
+      <dd>新增文案必须同时提供中英两份；不得出现只在一侧存在的键。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-18 平台登录与 Cookie<span class="pill">P1</span></h3>
+    <dl>
+      <dt>Instagram</dt>
+      <dd>应用内登录页，登录完成后自动保存所需 Cookie，状态显示“已连接”；可随时移除。</dd>
+      <dt>cookies.txt</dt>
+      <dd>支持从系统文件选择器导入；导入后显示来源与状态；可移除。仅保存在本机，不上传云端、不进入日志。
+        文件无效或已过期时提示重新导出。</dd>
+      <dt>说明</dt>
+      <dd>页面需明确区分“VDL 账号”与“视频平台 Cookie”：前者用于云备份与社交，后者仅用于下载受限内容，二者互不影响。</dd>
+      <dt>YouTube / X</dt>
+      <dd>应用内不提供网页登录（平台会拦截 WebView 登录），引导用户在电脑浏览器导出 cookies.txt 后导入。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-19 系统分享入口<span class="pill">P1</span></h3>
+    <dl>
+      <dt>触发</dt>
+      <dd>用户在 Instagram、YouTube、X 中点击分享并选择“下载到 VDL”。</dd>
+      <dt>规则</dt>
+      <dd>应用解析收到的文本中的第一条受支持链接；向用户确认后立即开始下载并进入下载页展示进度；
+        无有效链接时提示“没有可下载的链接”。</dd>
+    </dl>
+  </div>
+
+  <div class="req">
+    <h3>FR-20 权限与隐私边界<span class="pill">P0</span></h3>
+    <table>
+      <thead><tr><th>数据</th><th>存放</th><th>可见范围</th><th>删除方式</th></tr></thead>
+      <tbody>
+        <tr><td>下载的视频文件</td><td>本机媒体库或应用专属目录</td><td>本机用户与已授权的文件管理器</td><td>卡片菜单删除；卸载时媒体库副本保留</td></tr>
+        <tr><td>平台 Cookie</td><td>仅本机</td><td>不对外暴露、不上传</td><td>设置页“移除 Cookie”</td></tr>
+        <tr><td>VDL 账号邮箱</td><td>认证服务</td><td>仅本人可见；社交接口不返回</td><td>删除账号</td></tr>
+        <tr><td>云端视频</td><td>私有云存储</td><td>仅本人（关注者也不可访问文件）</td><td>删除云端视频</td></tr>
+        <tr><td>公开资料 / 关注 / 动态</td><td>云端</td><td>账号名、显示名、简介、计数对登录用户可见；动态对当时关注者可见</td><td>删除账号或逐条删除动态</td></tr>
+      </tbody>
+    </table>
+    <p>读取媒体库需要“照片和视频”权限（Android 13+ 为 <code>READ_MEDIA_VIDEO</code>，10–12 为存储读取权限）；
+      拒绝时应用仍可下载与播放本次安装后的视频，仅无法列出更早条目。</p>
+  </div>
+</section>
+
+<section id="rules">
+  <h2>11. 共享规则</h2>
+
+  <h3>R-01 校验规则汇总</h3>
+  <table>
+    <thead><tr><th>对象</th><th>规则</th><th>失败提示</th></tr></thead>
+    <tbody>
+      <tr><td>链接</td><td>必须属于受支持平台且包含有效视频 ID；短链需可展开</td><td>无效链接 / 请复制浏览器地址栏中的链接</td></tr>
+      <tr><td>账号名</td><td>3–20 位；仅小写字母、数字、下划线；非保留名；全局唯一</td><td>长度 / 字符 / 保留 / 已被占用</td></tr>
+      <tr><td>显示名称</td><td>1–40 字符，去控制字符</td><td>请填写显示名称</td></tr>
+      <tr><td>简介</td><td>≤160 字符</td><td>超出部分截断</td></tr>
+      <tr><td>搜索词</td><td>≥2 字符，去除前导 @</td><td>输入账号名（至少 2 个字符）</td></tr>
+      <tr><td>单文件大小</td><td>默认上限 500 MB（可配置）</td><td>文件超过单个上传大小限制</td></tr>
+      <tr><td>账号容量</td><td>默认 5 GB（可配置）</td><td>云端存储空间不足，请删除云端视频后重试</td></tr>
+    </tbody>
+  </table>
+
+  <h3>R-02 权限与可见性矩阵</h3>
+  <table>
+    <thead>
+      <tr><th>能力 / 数据</th><th>访客</th><th>登录用户</th><th>关注者</th><th>本人</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>下载视频</td><td>可以</td><td>可以</td><td>可以</td><td>可以</td></tr>
+      <tr><td>本机视频播放/分享</td><td>可以</td><td>可以</td><td>可以</td><td>可以</td></tr>
+      <tr><td>云端备份 / 取回</td><td>不可</td><td>可以</td><td>可以（仅自己账号）</td><td>可以</td></tr>
+      <tr><td>查看动态内容</td><td>不可</td><td>仅限已关注者</td><td>可以</td><td>可以（管理自己的）</td></tr>
+      <tr><td>访问他人云端文件</td><td>不可</td><td>不可</td><td>不可</td><td>仅本人</td></tr>
+      <tr><td>删除他人动态</td><td>不可</td><td>不可</td><td>不可</td><td>仅作者本人</td></tr>
+    </tbody>
+  </table>
+
+  <h3>R-03 展示与格式化规则</h3>
+  <ul>
+    <li><strong>点赞数</strong>：0 显示 0；小于 1000 显示原值；中文在 ≥1 万用“万”、≥1 亿用“亿”；
+      其他语言用 K / M / B；保留 1 位小数（数值 ≥100 时取整，去掉多余的 .0）。</li>
+    <li><strong>文件大小</strong>：跟随系统区域格式（如 64 MB、1.2 GB）。</li>
+    <li><strong>时间</strong>：卡片与动态使用 <code>MM-dd HH:mm</code>；时间轴分组使用“今天 / 昨天 / 具体日期（系统区域格式）”。</li>
+    <li><strong>标题</strong>：优先平台标题；标题为“Video by …”这类通用文案时，用创作者名替代，避免大量同名条目。</li>
+    <li><strong>账号名展示</strong>：始终带 <code>@</code> 前缀；未设置时显示“尚未设置账号名”。</li>
+  </ul>
+
+  <h3>R-04 错误、空状态与恢复</h3>
+  <ul>
+    <li>每个列表都必须定义四种状态：有内容、加载中、空、失败；失败态必须提供“重试”。</li>
+    <li>云服务未配置：所有云端/社交入口显示同一句“云服务未配置。请先部署 VDL 云后端并填写 Firebase 配置。”，不得出现崩溃或空白页。</li>
+    <li>登录失效：提示“登录状态已失效或没有访问权限，请重新登录”，并引导到账号页。</li>
+    <li>并发保护：切换账号后，旧账号的请求结果不得写入新账号界面；取消的请求不得改变界面状态。</li>
+    <li>破坏性操作（删除本机、删除云端、删除动态、删除账号、取关）必须二次确认，确认文案说明影响范围与可撤销性。</li>
+  </ul>
+
+  <h3>R-05 本地化</h3>
+  <p>中英双语全量覆盖：新增或修改文案时同步更新两种语言；日期与数字缩写按当前语言与区域渲染。
+    语言切换立即生效并持久化。</p>
+</section>
+
+<section id="open">
+  <h2>12. 待决问题</h2>
+  <table>
+    <thead><tr><th>编号</th><th>问题</th><th>影响</th><th>当前实现（临时默认）</th></tr></thead>
+    <tbody>
+      <tr><td>Q1</td><td>动态的保留期与清理策略？</td><td>存储成本、历史可见性</td><td><span class="tbd">[TBD]</span> 永久保留，仅作者可删</td></tr>
+      <tr><td>Q2</td><td>取关后已有动态是否应立即消失？</td><td>隐私预期</td><td>保留历史条目，仅停止新投递</td></tr>
+      <tr><td>Q3</td><td>是否需要“私密账号”（关注需批准）？</td><td>关注流程、权限模型</td><td><span class="tbd">[TBD]</span> 当前所有资料可被搜索与直接关注</td></tr>
+      <tr><td>Q4</td><td>是否需要举报、屏蔽、敏感内容治理？</td><td>合规与运营</td><td><span class="tbd">[TBD]</span> 本期不做</td></tr>
+      <tr><td>Q5</td><td>点赞数的时效：下载时快照是否会过期？是否需要刷新？</td><td>数据准确性</td><td>下载时记录并随云端同步，不刷新</td></tr>
+      <tr><td>Q6</td><td>云端容量与单文件上限的产品值？</td><td>成本与提示文案</td><td>5 GB / 500 MB，可配置</td></tr>
+      <tr><td>Q7</td><td>单条动态最多投递给多少关注者？超出如何处理？</td><td>成本与一致性</td><td>5000；超出部分不投递并记录</td></tr>
+      <tr><td>Q8</td><td>YouTube / X 是否提供更省事的登录方式？</td><td>下载成功率</td><td>仅支持导入 cookies.txt</td></tr>
+      <tr><td>Q9</td><td>Android 8/9 的旧目录策略是否继续维护？</td><td>兼容成本</td><td>继续支持，卸载即删除</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<footer>
+  VDL 短片下载 · 产品需求文档 v1.0 · 对应产品基线 Android 1.4.0 · 2026-11-10
+</footer>
+</div>
+</body>
+</html>

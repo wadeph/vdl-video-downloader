@@ -1,6 +1,7 @@
 """链接解析与平台识别的单元测试（无需联网、无需 yt-dlp）。"""
 
 import unittest
+from unittest.mock import patch
 
 from vdl.errors import InvalidLinkError, UnsupportedPlatformError
 from vdl.links import parse_arguments, parse_link
@@ -80,8 +81,38 @@ class InstagramLinkTests(unittest.TestCase):
         link = parse_link(f"https://instagr.am/reel/{INSTAGRAM_CODE}/")
         self.assertEqual(link.platform.name, "instagram")
 
+    def test_share_redirect_must_stay_on_instagram(self):
+        link = parse_link("https://www.instagram.com/share/reel/BAH123abc/")
+        with patch("vdl.platforms._follow_redirects", return_value=f"https://example.com/reel/{INSTAGRAM_CODE}/"):
+            with self.assertRaises(InvalidLinkError):
+                link.platform.prepare(link)
+
+    def test_invalid_redirect_url_is_reported_as_a_link_error(self):
+        link = parse_link("https://www.instagram.com/share/reel/BAH123abc/")
+        with patch("vdl.platforms._follow_redirects", return_value="https://[invalid/reel/12345/"):
+            with self.assertRaises(InvalidLinkError):
+                link.platform.prepare(link)
+
+    def test_share_redirect_to_an_instagram_video_is_normalized(self):
+        link = parse_link("https://www.instagram.com/share/reel/BAH123abc/")
+        with patch("vdl.platforms._follow_redirects", return_value=f"https://www.instagram.com/reel/{INSTAGRAM_CODE}/?igsh=abc"):
+            result = link.platform.prepare(link)
+        self.assertFalse(result.needs_resolve)
+        self.assertEqual(f"https://www.instagram.com/reel/{INSTAGRAM_CODE}/", result.url)
+
 
 class ArgumentParsingTests(unittest.TestCase):
+
+    def test_malformed_hosts_are_reported_without_aborting_other_links(self):
+        malformed = [
+            f"https://[youtube.com/shorts/{YOUTUBE_ID}",
+            f"https://[not-an-ip]/shorts/{YOUTUBE_ID}",
+            f"https://www.youtube.com\uff0f@evil.example/shorts/{YOUTUBE_ID}",
+        ]
+        report = parse_arguments(malformed + [f"https://youtu.be/{YOUTUBE_ID}"])
+        self.assertEqual(3, len(report.errors))
+        self.assertEqual([YOUTUBE_ID], [link.video_id for link in report.links])
+
     def test_multiple_links_in_one_argument(self):
         report = parse_arguments(
             [

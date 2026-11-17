@@ -49,10 +49,15 @@ def normalize_url(token: str) -> str:
         else:
             candidate = "https://" + candidate.lstrip("/")
 
-    parsed = urlparse(candidate)
+    try:
+        parsed = urlparse(candidate)
+        host = parsed.hostname or ""
+    except ValueError as exc:
+        # Malformed IPv6 brackets and invalid Unicode hostnames can make
+        # urlparse raise before normal validation. Keep other input links usable.
+        raise InvalidLinkError("链接格式不正确，请提供完整的 http(s) 链接。") from exc
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         raise InvalidLinkError("链接格式不正确，请提供完整的 http(s) 链接。")
-    host = parsed.hostname or ""
     if "." not in host and host != "localhost":
         raise InvalidLinkError("链接格式不正确，请提供完整的 http(s) 链接。")
     return candidate

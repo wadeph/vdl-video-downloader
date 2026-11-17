@@ -10,6 +10,7 @@ import com.vdl.android.data.VideoRepository
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import com.yausername.youtubedl_android.YoutubeDLResponse
 import com.vdl.android.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -80,32 +81,7 @@ class YtDlpEngine(
         ensureInitialized()
         currentCoroutineContext().ensureActive()
 
-        val request = YoutubeDLRequest(url).apply {
-            addOption("--dump-single-json")
-            addOption("--no-playlist")
-            addOption("--quiet")
-            addOption("--no-warnings")
-            addOption("--socket-timeout", 15)
-            addOption("--retries", 2)
-            if (cookieStore.hasCookies()) {
-                addOption("--cookies", cookieStore.cookieFile.absolutePath)
-            }
-        }
-
-        val response = try {
-            YoutubeDL.getInstance().execute(
-                request = request,
-                processId = PROCESS_INFO,
-                redirectErrorStream = false,
-            )
-        } catch (e: YoutubeDL.CanceledException) {
-            throw DownloadCancelledException()
-        } catch (e: InterruptedException) {
-            throw DownloadCancelledException()
-        } catch (e: Exception) {
-            Log.e(TAG, "yt-dlp info failed: ${e.message}", e)
-            throw failure(e.message)
-        }
+        val response = executeWithFallback(url, PROCESS_INFO, ::infoRequest)
 
         val json = try {
             JSONObject(response.out)
@@ -129,57 +105,31 @@ class YtDlpEngine(
             throw DownloadException(appContext.getString(R.string.download_error_storage))
         }
 
-        val existingFiles = repository.listVideos().associateBy { it.file.canonicalPath }
+        val existingPaths = repository.listVideos()
+            .mapNotNull { it.file?.canonicalPath }
+            .toSet()
         val template = File(downloadDir, "%(title).80s [%(id)s].%(ext)s").absolutePath
-        val request = YoutubeDLRequest(url).apply {
-            addOption("-o", template)
-            addOption("-f", "bv*+ba/b")
-            addOption("--merge-output-format", "mp4")
-            addOption("--no-playlist")
-            addOption("--no-mtime")
-            addOption("--trim-filenames", "120")
-            addOption("--newline")
-            // Ask yt-dlp for the actual final path after merging/moving. Another
-            // cloud download may finish concurrently, so directory order is unsafe.
-            addOption("--print", "after_move:VDL_FILE:%(filepath)s")
-            addOption("--no-simulate")
-            addOption("--progress")
-            if (cookieStore.hasCookies()) {
-                addOption("--cookies", cookieStore.cookieFile.absolutePath)
-                Log.i(TAG, "using imported cookies")
-            }
-        }
 
-        val response = try {
-            YoutubeDL.getInstance().execute(
-                request = request,
-                processId = PROCESS_DOWNLOAD,
-                redirectErrorStream = false,
-                callback = { progress, etaSeconds, _ ->
-                    onProgress(progress, etaSeconds)
-                },
-            )
-        } catch (e: YoutubeDL.CanceledException) {
-            throw DownloadCancelledException()
-        } catch (e: DownloadException) {
-            throw e
-        } catch (e: Exception) {
-            Log.e(TAG, "yt-dlp download failed: ${e.message}", e)
-            throw failure(e.message)
+        val response = executeWithFallback(url, PROCESS_DOWNLOAD, { target, plan ->
+            downloadRequest(target, plan, template)
+        }) { progress, etaSeconds, _ ->
+            onProgress(progress, etaSeconds)
         }
 
         currentCoroutineContext().ensureActive()
         val completedFile = DownloadOutput.findFile(response.out, downloadDir)
             ?: throw DownloadException(appContext.getString(R.string.download_error_no_file))
-        existingFiles[completedFile.canonicalPath]?.let { existing ->
-            return@withContext DownloadOutcome(existing, alreadyExisted = true)
+        if (completedFile.canonicalPath in existingPaths) {
+            repository.listVideos()
+                .firstOrNull { it.file?.canonicalPath == completedFile.canonicalPath }
+                ?.let { existing ->
+                    return@withContext DownloadOutcome(existing, alreadyExisted = true)
+                }
         }
 
-        repository.saveMetadata(completedFile, info.toMetadata())
-        val enriched = repository.listVideos()
-            .firstOrNull { it.file.canonicalPath == completedFile.canonicalPath }
-            ?: VideoItem.fromFile(completedFile)
-        DownloadOutcome(enriched, alreadyExisted = false)
+        // 发布到系统媒体库（Android 10+），文件管理器/相册可直接看到。
+        val published = repository.publishDownloaded(completedFile, info.toMetadata())
+        DownloadOutcome(published, alreadyExisted = false)
     }
 
     fun cancel() {
@@ -309,35 +259,105 @@ class YtDlpEngine(
         prefs.edit().putLong(KEY_NEXT_UPDATE_CHECK, nextCheck).apply()
     }
 
+    private fun infoRequest(url: String, plan: RequestPlan): YoutubeDLRequest =
+        YoutubeDLRequest(url).apply {
+            addOption("--dump-single-json")
+            addOption("--no-playlist")
+            addOption("--quiet")
+            addOption("--no-warnings")
+            addOption("--socket-timeout", 15)
+            addOption("--retries", 2)
+            applyNetworkPlan(this, plan)
+        }
+
+    private fun downloadRequest(
+        url: String,
+        plan: RequestPlan,
+        template: String,
+    ): YoutubeDLRequest = YoutubeDLRequest(url).apply {
+        addOption("-o", template)
+        addOption("-f", "bv*+ba/b")
+        addOption("--merge-output-format", "mp4")
+        addOption("--no-playlist")
+        addOption("--no-mtime")
+        addOption("--trim-filenames", "120")
+        addOption("--newline")
+        // Ask yt-dlp for the actual final path after merging/moving. Another
+        // cloud download may finish concurrently, so directory order is unsafe.
+        addOption("--print", "after_move:VDL_FILE:%(filepath)s")
+        addOption("--no-simulate")
+        addOption("--progress")
+        applyNetworkPlan(this, plan)
+    }
+
+    private fun applyNetworkPlan(request: YoutubeDLRequest, plan: RequestPlan) {
+        if (plan.useCookies && cookieStore.hasCookies()) {
+            request.addOption("--cookies", cookieStore.cookieFile.absolutePath)
+        }
+        if (plan.forceIpv4) {
+            request.addOption("--force-ipv4")
+        }
+    }
+
+    /**
+     * 执行 yt-dlp，并按 [DownloadFailureClassifier] 的策略在失败后换一种请求方式重试：
+     * 失效 Cookie 导致 401/403 时退回匿名请求；网络类失败时再强制 IPv4。
+     */
+    private suspend fun executeWithFallback(
+        url: String,
+        processId: String,
+        build: (String, RequestPlan) -> YoutubeDLRequest,
+        onProgress: ((Float, Long, String) -> Unit)? = null,
+    ): YoutubeDLResponse {
+        var plan = RequestPlan(useCookies = cookieStore.hasCookies(), forceIpv4 = false)
+        var lastError: String? = null
+        var attempts = 0
+
+        while (attempts < MAX_ATTEMPTS) {
+            currentCoroutineContext().ensureActive()
+            attempts += 1
+            try {
+                val request = build(url, plan)
+                return if (onProgress == null) {
+                    YoutubeDL.getInstance().execute(request, processId, false)
+                } else {
+                    YoutubeDL.getInstance().execute(request, processId, false, onProgress)
+                }
+            } catch (e: YoutubeDL.CanceledException) {
+                throw DownloadCancelledException()
+            } catch (e: InterruptedException) {
+                throw DownloadCancelledException()
+            } catch (e: Exception) {
+                lastError = e.message
+                Log.e(TAG, "yt-dlp $processId attempt $attempts failed: ${e.message}", e)
+            }
+
+            val next = DownloadFailureClassifier.nextPlan(plan, lastError) ?: break
+            Log.i(TAG, "retrying $processId: cookies=${next.useCookies}, ipv4=${next.forceIpv4}")
+            plan = next
+        }
+        throw failure(lastError)
+    }
+
     private fun failure(raw: String?): DownloadException {
-        val cleaned = raw.orEmpty()
-            .replace(ANSI_PATTERN, "")
-            .replace(Regex("^ERROR:\\s*", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("\\s+"), " ")
-            .trim()
+        val cleaned = DownloadFailureClassifier.message(raw)
         if (cleaned.isBlank()) {
             return DownloadException(appContext.getString(R.string.download_error_generic))
         }
-
-        val text = cleaned.lowercase(Locale.ROOT)
-        val needsLogin = LOGIN_HINTS.any { it in text }
-        val message = when {
-            needsLogin -> appContext.getString(R.string.download_error_login_required)
-            GEO_HINTS.any { it in text } ->
-                appContext.getString(R.string.download_error_region)
-            UNAVAILABLE_HINTS.any { it in text } ->
-                appContext.getString(R.string.download_error_unavailable)
-            "unsupported url" in text ->
+        val kind = DownloadFailureClassifier.classify(cleaned)
+        val message = when (kind) {
+            FailureKind.LOGIN -> appContext.getString(R.string.download_error_login_required)
+            FailureKind.REGION -> appContext.getString(R.string.download_error_region)
+            FailureKind.UNAVAILABLE -> appContext.getString(R.string.download_error_unavailable)
+            FailureKind.UNSUPPORTED ->
                 appContext.getString(R.string.download_error_unrecognized_link)
-            RATE_LIMIT_HINTS.any { it in text } ->
-                appContext.getString(R.string.download_error_rate_limited)
-            NETWORK_HINTS.any { it in text } ->
-                appContext.getString(R.string.download_error_network)
-            "ffmpeg" in text && "not" in text ->
-                appContext.getString(R.string.download_error_ffmpeg)
-            else -> appContext.getString(R.string.download_error_detail, cleaned.take(240))
+            FailureKind.RATE_LIMIT -> appContext.getString(R.string.download_error_rate_limited)
+            FailureKind.FFMPEG -> appContext.getString(R.string.download_error_ffmpeg)
+            FailureKind.NETWORK -> appContext.getString(R.string.download_error_network)
+            FailureKind.OTHER ->
+                appContext.getString(R.string.download_error_detail, cleaned.take(240))
         }
-        return DownloadException(message, needsLogin = needsLogin)
+        return DownloadException(message, needsLogin = kind == FailureKind.LOGIN)
     }
 
     companion object {
@@ -352,22 +372,6 @@ class YtDlpEngine(
         private const val UPDATE_TIMEOUT_SECONDS = 30L
         private const val UPDATE_INTERVAL_MS = 7L * 24 * 60 * 60 * 1000
         private const val RETRY_INTERVAL_MS = 24L * 60 * 60 * 1000
-        private val ANSI_PATTERN = Regex("\u001B\\[[0-9;]*m")
-        private val LOGIN_HINTS = listOf(
-            "sign in", "log in", "login", "cookies", "not a bot", "confirm you",
-            "authentication", "private account", "age-restricted",
-        )
-        private val GEO_HINTS = listOf(
-            "not available in your country", "geo-restricted", "not available in your region",
-        )
-        private val UNAVAILABLE_HINTS = listOf(
-            "private video", "video unavailable", "requested content is not available",
-            "content is not available", "has been removed", "does not exist", "no video",
-        )
-        private val RATE_LIMIT_HINTS = listOf("429", "rate limit", "too many requests")
-        private val NETWORK_HINTS = listOf(
-            "timed out", "timeout", "network", "connection", "unable to download",
-            "urlopen", "getaddrinfo",
-        )
+        private const val MAX_ATTEMPTS = 3
     }
 }

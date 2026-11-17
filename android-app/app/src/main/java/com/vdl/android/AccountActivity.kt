@@ -52,6 +52,9 @@ class AccountActivity : AppCompatActivity() {
 
         AuthConfigBanner.bind(binding.configBanner, this, repository.isConfigured)
         binding.backButton.setOnClickListener { finish() }
+        binding.profileButton.setOnClickListener {
+            startActivity(Intent(this, ProfileActivity::class.java))
+        }
         binding.loginButton.setOnClickListener { openAuth(AuthActivity.SCREEN_LOGIN) }
         binding.verifyButton.setOnClickListener { openAuth(AuthActivity.SCREEN_VERIFY) }
         binding.resetButton.setOnClickListener { openAuth(AuthActivity.SCREEN_RESET) }
@@ -68,9 +71,12 @@ class AccountActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!repository.isConfigured) return
-        if (repository.currentUser() == null) return
+        val expectedUid = repository.currentUser()?.uid ?: return
         lifecycleScope.launch {
-            when (val result = repository.refreshEmailVerification()) {
+            val result = repository.refreshEmailVerification()
+            // An older request's failure must not replace the new account's UI.
+            if (repository.currentUser()?.uid != expectedUid) return@launch
+            when (result) {
                 is AuthResult.Success -> render(result.value)
                 is AuthResult.Failure ->
                     if (result.error == AuthError.SessionExpired) {
@@ -122,6 +128,7 @@ class AccountActivity : AppCompatActivity() {
             else R.string.auth_unverified_hint,
         )
         binding.verifyButton.isVisible = !user.emailVerified
+        binding.profileButton.isEnabled = configured && !deleting
         binding.verifyButton.isEnabled = configured && !deleting
         binding.resetButton.isEnabled = configured && !deleting
         binding.logoutButton.isEnabled = !deleting

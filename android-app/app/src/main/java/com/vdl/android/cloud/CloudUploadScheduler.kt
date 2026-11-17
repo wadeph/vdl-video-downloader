@@ -28,6 +28,8 @@ object CloudUploadScheduler {
     private const val CREATED_TAG_PREFIX = "vdl-created:"
     const val KEY_UID = "uid"
     const val KEY_LOCAL_PATH = "local_path"
+    const val KEY_DISPLAY_NAME = "display_name"
+    const val KEY_DOWNLOADED_AT = "downloaded_at"
     const val KEY_TITLE = "title"
     const val KEY_PROGRESS = "progress"
     const val KEY_ERROR = "error"
@@ -35,15 +37,19 @@ object CloudUploadScheduler {
     fun enqueue(
         context: Context,
         uid: String,
-        localPath: String,
+        localKey: String,
         title: String,
+        displayName: String,
+        downloadedAt: Long,
         replace: Boolean = false,
     ) {
-        if (uid.isBlank() || localPath.isBlank()) return
+        if (uid.isBlank() || localKey.isBlank()) return
         val input = workDataOf(
             KEY_UID to uid,
-            KEY_LOCAL_PATH to localPath,
+            KEY_LOCAL_PATH to localKey,
             KEY_TITLE to title,
+            KEY_DISPLAY_NAME to displayName,
+            KEY_DOWNLOADED_AT to downloadedAt,
         )
         val request = OneTimeWorkRequestBuilder<CloudUploadWorker>()
             .setInputData(input)
@@ -60,13 +66,13 @@ object CloudUploadScheduler {
                 TimeUnit.SECONDS,
             )
             .addTag(TAG)
-            .addTag(pathTag(localPath))
+            .addTag(pathTag(localKey))
             .addTag(userTag(uid))
             .addTag("$CREATED_TAG_PREFIX${System.currentTimeMillis()}")
             .build()
 
         WorkManager.getInstance(context).enqueueUniqueWork(
-            uniqueName(uid, localPath),
+            uniqueName(uid, localKey),
             if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
             request,
         )
@@ -83,14 +89,14 @@ object CloudUploadScheduler {
         WorkManager.getInstance(context).cancelAllWorkByTag(userTag(uid))
     }
 
-    fun uniqueName(uid: String, localPath: String): String {
+    fun uniqueName(uid: String, localKey: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
-            .digest("$uid\u0000$localPath".toByteArray())
+            .digest("$uid\u0000$localKey".toByteArray())
         val suffix = digest.joinToString("") { "%02x".format(it) }.take(20)
         return "vdl-cloud-upload-$suffix"
     }
 
-    fun pathTag(localPath: String): String = "$PATH_TAG_PREFIX$localPath"
+    fun pathTag(localKey: String): String = "$PATH_TAG_PREFIX$localKey"
 
     private fun userTag(uid: String): String = "$UID_TAG_PREFIX$uid"
 
@@ -127,8 +133,8 @@ object CloudUploadScheduler {
         return byPath
     }
 
-    fun progressData(localPath: String, progress: Int): Data = workDataOf(
-        KEY_LOCAL_PATH to localPath,
+    fun progressData(localKey: String, progress: Int): Data = workDataOf(
+        KEY_LOCAL_PATH to localKey,
         KEY_PROGRESS to progress.coerceIn(0, 100),
     )
 }

@@ -12,6 +12,8 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -26,6 +28,7 @@ import com.google.firebase.storage.UploadTask
 import com.vdl.android.MainActivity
 import com.vdl.android.R
 import com.vdl.android.auth.AuthRepository
+import com.vdl.android.data.MediaLibrary
 import com.vdl.android.data.VideoItem
 import com.vdl.android.data.VideoMetadata
 import com.vdl.android.data.VideoMetadataStore
@@ -42,6 +45,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.security.MessageDigest
 import java.util.Locale
 
@@ -73,8 +77,10 @@ class CloudUploadWorker(
 
     override suspend fun doWork(): Result {
         val uid = inputData.getString(CloudUploadScheduler.KEY_UID).orEmpty()
-        val localPath = inputData.getString(CloudUploadScheduler.KEY_LOCAL_PATH).orEmpty()
-        if (uid.isBlank() || localPath.isBlank()) {
+        val localKey = inputData.getString(CloudUploadScheduler.KEY_LOCAL_PATH).orEmpty()
+        val displayName = inputData.getString(CloudUploadScheduler.KEY_DISPLAY_NAME).orEmpty()
+        val downloadedAt = inputData.getLong(CloudUploadScheduler.KEY_DOWNLOADED_AT, 0L)
+        if (uid.isBlank() || localKey.isBlank()) {
             return failure(R.string.cloud_error_invalid)
         }
 
@@ -86,8 +92,8 @@ class CloudUploadWorker(
             return failure(R.string.cloud_error_not_configured)
         }
 
-        val file = File(localPath)
-        if (!isSafeLocalFile(file)) {
+        val name = displayName.ifBlank { localKey.substringAfterLast('/') }
+        if (!isSafeSource(localKey)) {
             return failure(R.string.cloud_error_invalid)
         }
 
@@ -96,12 +102,12 @@ class CloudUploadWorker(
                 val title = inputData.getString(CloudUploadScheduler.KEY_TITLE).orEmpty()
                 val progressJob = launch {
                     for (percent in progressChannel) {
-                        setProgress(progress(file, percent))
+                        setProgress(progress(localKey, percent))
                         updateNotification(percent, title)
                     }
                 }
                 try {
-                    upload(file, uid)
+                    upload(localKey, name, downloadedAt, uid)
                 } finally {
                     progressChannel.close()
                     progressJob.cancel()
@@ -133,22 +139,27 @@ class CloudUploadWorker(
         }
     }
 
-    private suspend fun upload(file: File, uid: String): Result {
-        val metadata = metadataStore.readAll()[file.name]
-            ?: VideoMetadata(title = VideoItem.titleFromFileName(file.name))
-        val title = metadata.title.ifBlank { VideoItem.titleFromFileName(file.name) }
-        val sha256 = withContext(Dispatchers.IO) { sha256(file) }
+    private suspend fun upload(
+        localKey: String,
+        displayName: String,
+        downloadedAt: Long,
+        uid: String,
+    ): Result {
+        val metadata = metadataStore.readAll()[displayName]
+            ?: VideoMetadata(title = VideoItem.titleFromFileName(displayName))
+        val title = metadata.title.ifBlank { VideoItem.titleFromFileName(displayName) }
+        val sha256 = withContext(Dispatchers.IO) { sha256(localKey) }
         requireUser(uid)
         val videoId = sha256.take(32)
-        val contentType = contentTypeOf(file.name)
-        val sizeBytes = file.length()
+        val contentType = MediaLibrary.mimeTypeOf(displayName)
+        val sizeBytes = withContext(Dispatchers.IO) { sizeOf(localKey) }
         if (sizeBytes <= 0L) {
             return failure(R.string.cloud_error_invalid)
         }
 
         setProgress(
             workDataOf(
-                CloudUploadScheduler.KEY_LOCAL_PATH to file.absolutePath,
+                CloudUploadScheduler.KEY_LOCAL_PATH to localKey,
                 CloudUploadScheduler.KEY_PROGRESS to 0,
             ),
         )
@@ -157,7 +168,7 @@ class CloudUploadWorker(
             CloudUploadRequest(
                 videoId = videoId,
                 sha256 = sha256,
-                fileName = file.name,
+                fileName = displayName,
                 title = title,
                 creator = metadata.creator,
                 platform = metadata.platform,
@@ -167,15 +178,15 @@ class CloudUploadWorker(
                 sourceId = metadata.remoteId,
                 sizeBytes = sizeBytes,
                 contentType = contentType,
-                downloadedAt = file.lastModified(),
+                downloadedAt = downloadedAt.takeIf { it > 0L } ?: System.currentTimeMillis(),
             ),
             expectedUid = uid,
         )
         requireUser(uid)
-        repository.updateCloudId(file, videoId)
+        repository.updateCloudId(displayName, videoId)
 
         if (begin.alreadyAvailable) {
-            setProgress(progress(file, 100))
+            setProgress(progress(localKey, 100))
             return Result.success(workDataOf(CloudUploadScheduler.KEY_PROGRESS to 100))
         }
 
@@ -194,7 +205,7 @@ class CloudUploadWorker(
             .setCustomMetadata("uid", uid)
             .build()
 
-        val task = videoRef.putFile(Uri.fromFile(file), storageMetadata)
+        val task = videoRef.putFile(uploadUri(localKey), storageMetadata)
         activeUpload = task
         task.addOnProgressListener { snapshot ->
             if (snapshot.totalByteCount <= 0L) return@addOnProgressListener
@@ -216,30 +227,30 @@ class CloudUploadWorker(
         } finally {
             activeUpload = null
         }
-        if (snapshot.bytesTransferred != file.length()) {
+        if (snapshot.bytesTransferred != sizeBytes) {
             throw CloudException(CloudError.HASH_MISMATCH)
         }
 
-        uploadThumbnailBestEffort(file, videoId, begin.thumbnailPath, uid)
+        uploadThumbnailBestEffort(localKey, videoId, begin.thumbnailPath, uid)
 
         requireUser(uid)
         val completed = api.finalizeUpload(videoId, uid)
         if (!completed) {
             throw CloudException(CloudError.INVALID_DATA)
         }
-        setProgress(progress(file, 100))
+        setProgress(progress(localKey, 100))
         return Result.success(workDataOf(CloudUploadScheduler.KEY_PROGRESS to 100))
     }
 
     private suspend fun uploadThumbnailBestEffort(
-        file: File,
+        localKey: String,
         videoId: String,
         thumbnailPath: String?,
         uid: String,
     ) {
         if (thumbnailPath.isNullOrBlank()) return
         requireUser(uid)
-        val thumbnail = withContext(Dispatchers.IO) { createThumbnail(file, videoId) } ?: return
+        val thumbnail = withContext(Dispatchers.IO) { createThumbnail(localKey, videoId) } ?: return
         requireUser(uid)
         try {
             val ref = api.storageReference(thumbnailPath)
@@ -264,8 +275,8 @@ class CloudUploadWorker(
         }
     }
 
-    private fun progress(file: File, percent: Int): Data = workDataOf(
-        CloudUploadScheduler.KEY_LOCAL_PATH to file.absolutePath,
+    private fun progress(localKey: String, percent: Int): Data = workDataOf(
+        CloudUploadScheduler.KEY_LOCAL_PATH to localKey,
         CloudUploadScheduler.KEY_PROGRESS to percent,
     )
 
@@ -281,7 +292,13 @@ class CloudUploadWorker(
             ),
         )
 
-    private fun isSafeLocalFile(file: File): Boolean {
+    /** 只接受媒体库 URI，或暂存目录内的文件路径。 */
+    private fun isSafeSource(localKey: String): Boolean {
+        if (isContentKey(localKey)) {
+            return runCatching { Uri.parse(localKey).authority == MediaStore.AUTHORITY }
+                .getOrDefault(false)
+        }
+        val file = File(localKey)
         if (!file.isFile) return false
         val directory = runCatching { repository.downloadDirectory.canonicalFile }.getOrNull()
             ?: return false
@@ -289,9 +306,40 @@ class CloudUploadWorker(
         return target.parentFile == directory
     }
 
-    private suspend fun sha256(file: File): String {
+    private fun isContentKey(localKey: String): Boolean = localKey.startsWith("content://")
+
+    private fun uploadUri(localKey: String): Uri =
+        if (isContentKey(localKey)) Uri.parse(localKey) else Uri.fromFile(File(localKey))
+
+    private fun sizeOf(localKey: String): Long {
+        if (isContentKey(localKey)) {
+            val uri = Uri.parse(localKey)
+            return runCatching {
+                applicationContext.contentResolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.SIZE),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else 0L
+                } ?: 0L
+            }.getOrDefault(0L)
+        }
+        return File(localKey).length()
+    }
+
+    private fun openInput(localKey: String): InputStream {
+        if (isContentKey(localKey)) {
+            return applicationContext.contentResolver.openInputStream(Uri.parse(localKey))
+                ?: throw IOException("cannot open media stream")
+        }
+        return File(localKey).inputStream()
+    }
+
+    private suspend fun sha256(localKey: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
+        openInput(localKey).use { input ->
             val buffer = ByteArray(64 * 1024)
             while (true) {
                 currentCoroutineContext().ensureActive()
@@ -307,22 +355,7 @@ class CloudUploadWorker(
         if (auth.currentUser()?.uid != uid) throw CloudException(CloudError.UNAUTHENTICATED)
     }
 
-    private fun contentTypeOf(fileName: String): String {
-        val extension = fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        return when (extension) {
-            "mp4" -> "video/mp4"
-            "mkv" -> "video/x-matroska"
-            "webm" -> "video/webm"
-            "mov" -> "video/quicktime"
-            "m4v" -> "video/x-m4v"
-            "avi" -> "video/x-msvideo"
-            "flv" -> "video/x-flv"
-            "ts" -> "video/mp2t"
-            else -> "video/mp4"
-        }
-    }
-
-    private fun createThumbnail(file: File, videoId: String): File? {
+    private fun createThumbnail(localKey: String, videoId: String): File? {
         val directory = File(applicationContext.cacheDir, "cloud_thumbnails")
         if (!directory.exists() && !directory.mkdirs()) return null
         val target = File(directory, "$videoId.jpg")
@@ -330,7 +363,11 @@ class CloudUploadWorker(
 
         val retriever = MediaMetadataRetriever()
         return try {
-            retriever.setDataSource(file.absolutePath)
+            if (isContentKey(localKey)) {
+                retriever.setDataSource(applicationContext, Uri.parse(localKey))
+            } else {
+                retriever.setDataSource(localKey)
+            }
             val frame = retriever.getFrameAtTime(
                 1_000_000L,
                 MediaMetadataRetriever.OPTION_CLOSEST_SYNC,

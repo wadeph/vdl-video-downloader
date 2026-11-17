@@ -3,7 +3,11 @@
     {
       "source": ".",
       "codebase": "default",
-      "runtime": "nodejs20",
+      "runtime": "nodejs22",
+      "ignore": [
+        "node_modules", ".git", ".firebase", "*.log", "*.log.*",
+        ".env*", ".runtimeconfig.json", "test"
+      ],
       "predeploy": ["npm --prefix \"$RESOURCE_DIR\" run build"]
     }
   ],

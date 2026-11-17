@@ -227,6 +227,16 @@ async function main() {
 
   const finalized = await call(userA, "finalizeUpload", { videoId: first.videoId });
   assert.equal(finalized.status, "available");
+  const verifiedFirst = (await adminDb.doc(`users/${uidA}/videos/${first.videoId}`).get()).data();
+  assert.equal(verifiedFirst.verifiedSha256, first.sha256);
+  assert.ok(verifiedFirst.storageGeneration);
+
+  // Reusing an available ID must still match the full hash and byte count.
+  const mismatchedSha = first.sha256.slice(0, 32) +
+    (first.sha256.slice(32) === "0".repeat(32) ? "1" : "0").repeat(32);
+  await expectError(call(userA, "beginUpload", { ...first.input(uidA), sha256: mismatchedSha }), "already-exists");
+  await expectError(call(userA, "beginUpload", { ...first.input(uidA), sizeBytes: first.bytes.length + 1 }), "already-exists");
+  assert.equal((await call(userA, "beginUpload", first.input(uidA))).alreadyAvailable, true);
 
   // Available media is immutable: a thumbnail cannot be replaced after confirmation.
   await expectError(uploadThumbnail(userA, begin1), "storage/unauthorized");
@@ -310,6 +320,26 @@ async function main() {
   const usageTwo = await adminUsage(uidA);
   assert.equal(usageTwo.usedBytes, first.bytes.length + second.bytes.length);
   assert.equal(usageTwo.reservedBytes, 0);
+
+  // Forged custom SHA metadata cannot bless different bytes of the same size.
+  const forged = makeVideo(13);
+  const beginForged = await call(userA, "beginUpload", forged.input(uidA));
+  const alteredBytes = Buffer.from(forged.bytes);
+  alteredBytes[alteredBytes.length - 1] ^= 1;
+  await uploadVideo(userA, uidA, beginForged, alteredBytes, forged.sha256);
+  await expectError(call(userA, "finalizeUpload", { videoId: forged.videoId }), "failed-precondition");
+  const forgedRef = adminDb.doc(`users/${uidA}/videos/${forged.videoId}`);
+  assert.equal((await forgedRef.get()).data().status, "pending_upload");
+  assert.equal((await adminUsage(uidA)).usedBytes, usageTwo.usedBytes);
+  assert.equal((await adminUsage(uidA)).reservedBytes, forged.bytes.length);
+  // Correcting the object then retrying succeeds and is still idempotent.
+  await uploadVideo(userA, uidA, beginForged, forged.bytes, forged.sha256);
+  await call(userA, "finalizeUpload", { videoId: forged.videoId });
+  await call(userA, "finalizeUpload", { videoId: forged.videoId });
+  assert.equal((await adminUsage(uidA)).usedBytes, usageTwo.usedBytes + forged.bytes.length);
+  assert.equal((await adminUsage(uidA)).reservedBytes, 0);
+  assert.equal((await forgedRef.get()).data().verifiedSha256, forged.sha256);
+  await call(userA, "deleteVideo", { videoId: forged.videoId });
 
   // 6. 配额与单文件大小限制
   await adminDb.doc("config/limits").set({
@@ -533,6 +563,147 @@ async function main() {
   await adminDb.doc(`users/${uidB}/meta/usage`).set({ usedBytes: 0, reservedBytes: 123 });
   await deleteAccountCloud(userB);
   assert.equal((await adminUsage(uidB)).reservedBytes, 123);
+
+  // 14. 社交：账号名唯一、关注、分享动态 fan-out、删除与账号清理
+  const emailC = `carol-${randomUUID()}@example.com`;
+  const emailD = `dave-${randomUUID()}@example.com`;
+  const userC = configureUser(`c-${randomUUID()}`);
+  const userD = configureUser(`d-${randomUUID()}`);
+  await signUp(userC, emailC);
+  await signUp(userD, emailD);
+  const uidC = userC.auth.currentUser.uid;
+  const uidD = userD.auth.currentUser.uid;
+  const handleC = `carol_${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+
+  await call(userC, "setProfile", {
+    handle: handleC,
+    displayName: "Carol",
+    bio: "sharing clips",
+    shareToFollowers: true,
+  });
+  // 账号名唯一，且保留名不可用
+  await expectError(
+    call(userD, "setProfile", { handle: handleC, displayName: "Dave" }),
+    "already-exists",
+  );
+  await expectError(
+    call(userD, "setProfile", { handle: "admin", displayName: "Dave" }),
+    "invalid-argument",
+  );
+  await call(userD, "setProfile", {
+    handle: `dave_${randomUUID().replace(/-/g, "").slice(0, 10)}`,
+    displayName: "Dave",
+  });
+
+  const search = await call(userD, "searchUsers", { query: handleC.slice(0, 8) });
+  assert.ok(search.users.some((entry) => entry.uid === uidC));
+  assert.equal(search.users.find((entry) => entry.uid === uidC).isFollowing, false);
+
+  const followResult = await call(userD, "follow", { uid: uidC });
+  assert.equal(followResult.following, true);
+  assert.equal(followResult.followersCount, 1);
+  const profileC = await call(userD, "getUserProfile", { uid: uidC });
+  assert.equal(profileC.isFollowing, true);
+  assert.equal(profileC.followersCount, 1);
+  assert.equal(profileC.email, undefined);
+
+  const followers = await call(userC, "getFollowList", { mode: "followers" });
+  assert.ok(followers.users.some((entry) => entry.uid === uidD));
+  const following = await call(userD, "getFollowList", { mode: "following" });
+  assert.ok(following.users.some((entry) => entry.uid === uidC));
+
+  // C 上传并完成一条视频 → 自动出现在 D 的关注动态
+  const socialVideo = makeVideo(21);
+  const beginSocial = await call(userC, "beginUpload", socialVideo.input(uidC));
+  await uploadVideo(userC, uidC, beginSocial, socialVideo.bytes, socialVideo.sha256);
+  await call(userC, "finalizeUpload", { videoId: socialVideo.videoId });
+
+  const postDoc = await adminDb.doc(`users/${uidC}/posts/${socialVideo.videoId}`).get();
+  assert.equal(postDoc.exists, true);
+  assert.equal(postDoc.data().storagePath, undefined);
+  const feedDoc = await adminDb.doc(`users/${uidD}/feed/${socialVideo.videoId}`).get();
+  assert.equal(feedDoc.exists, true);
+
+  const feed = await call(userD, "getFeed");
+  const sharedPost = feed.posts.find((post) => post.id === socialVideo.videoId);
+  assert.ok(sharedPost);
+  assert.equal(sharedPost.ownerHandle, handleC);
+  assert.equal(sharedPost.webpageUrl, "https://example.com/video");
+
+  // 自己的 feed 不含自己的动态
+  const ownFeed = await call(userC, "getFeed");
+  assert.equal(ownFeed.posts.some((post) => post.id === socialVideo.videoId), false);
+
+  // 别人不能删除我的动态
+  const foreignDelete = await call(userD, "deletePost", { postId: socialVideo.videoId });
+  assert.equal(foreignDelete.deleted, false);
+
+  // 取消关注后不再收到新动态，但已经收到的保留
+  await call(userD, "unfollow", { uid: uidC });
+  const secondSocialVideo = makeVideo(22);
+  const beginSecond = await call(userC, "beginUpload", secondSocialVideo.input(uidC));
+  await uploadVideo(userC, uidC, beginSecond, secondSocialVideo.bytes, secondSocialVideo.sha256);
+  await call(userC, "finalizeUpload", { videoId: secondSocialVideo.videoId });
+  assert.equal(
+    (await adminDb.doc(`users/${uidD}/feed/${secondSocialVideo.videoId}`).get()).exists,
+    false,
+  );
+  assert.equal(
+    (await adminDb.doc(`users/${uidD}/feed/${socialVideo.videoId}`).get()).exists,
+    true,
+  );
+
+  // 关闭分享开关后既不上传动态，手动 shareToFeed 也不发布
+  await call(userC, "setProfile", {
+    handle: handleC,
+    displayName: "Carol",
+    shareToFollowers: false,
+  });
+  const thirdSocialVideo = makeVideo(23);
+  const beginThird = await call(userC, "beginUpload", thirdSocialVideo.input(uidC));
+  await uploadVideo(userC, uidC, beginThird, thirdSocialVideo.bytes, thirdSocialVideo.sha256);
+  await call(userC, "finalizeUpload", { videoId: thirdSocialVideo.videoId });
+  assert.equal(
+    (await adminDb.doc(`users/${uidC}/posts/${thirdSocialVideo.videoId}`).get()).exists,
+    false,
+  );
+  const manualShare = await call(userC, "shareToFeed", { videoId: thirdSocialVideo.videoId });
+  assert.equal(manualShare.shared, false);
+
+  // 删除动态会同时清理关注者 feed 里的副本
+  const deletedPost = await call(userC, "deletePost", { postId: socialVideo.videoId });
+  assert.equal(deletedPost.deleted, true);
+  assert.equal((await adminDb.doc(`users/${uidD}/feed/${socialVideo.videoId}`).get()).exists, false);
+
+  // 删除账号会清理动态、关注关系与账号名预约
+  await call(userC, "setProfile", {
+    handle: handleC,
+    displayName: "Carol",
+    shareToFollowers: true,
+  });
+  await call(userD, "follow", { uid: uidC });
+  const fourthSocialVideo = makeVideo(24);
+  const beginFourth = await call(userC, "beginUpload", fourthSocialVideo.input(uidC));
+  await uploadVideo(userC, uidC, beginFourth, fourthSocialVideo.bytes, fourthSocialVideo.sha256);
+  await call(userC, "finalizeUpload", { videoId: fourthSocialVideo.videoId });
+  assert.equal(
+    (await adminDb.doc(`users/${uidD}/feed/${fourthSocialVideo.videoId}`).get()).exists,
+    true,
+  );
+
+  await deleteAccountCloud(userC);
+  assert.equal((await adminDb.doc(`handles/${handleC}`).get()).exists, false);
+  assert.equal((await adminDb.doc(`profiles/${uidC}`).get()).exists, false);
+  assert.equal((await adminDb.doc(`users/${uidC}/posts/${fourthSocialVideo.videoId}`).get()).exists, false);
+  assert.equal(
+    (await adminDb.doc(`users/${uidD}/feed/${fourthSocialVideo.videoId}`).get()).exists,
+    false,
+  );
+  const followsLeft = await adminDb.collection("follows")
+    .where("followerUid", "==", uidD)
+    .where("followeeUid", "==", uidC)
+    .get();
+  assert.equal(followsLeft.empty, true);
 
   console.log("integration tests passed");
 }
