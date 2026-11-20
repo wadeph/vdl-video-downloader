@@ -37,8 +37,8 @@ android {
         applicationId = "com.vdl.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 26
-        versionName = "1.4.3"
+        versionCode = 29
+        versionName = "2.1.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -50,8 +50,6 @@ android {
         buildConfigField("String", "FIREBASE_STORAGE_BUCKET", buildConfigString(firebaseStorageBucket))
         buildConfigField("boolean", "AUTH_EMULATOR_ENABLED", authEmulatorEnabled.toString())
         buildConfigField("String", "AUTH_EMULATOR_HOST", buildConfigString(authEmulatorHost))
-        // Auth / Firestore / Storage / Functions 模拟器共用同一开关与主机。
-        buildConfigField("boolean", "CLOUD_EMULATOR_ENABLED", authEmulatorEnabled.toString())
     }
 
     buildTypes {
@@ -95,7 +93,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
-    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
@@ -110,7 +107,6 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
-    implementation("com.google.firebase:firebase-storage")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
 
     testImplementation("junit:junit:4.13.2")

@@ -35,8 +35,6 @@ data class FirebaseConfig(
     companion object {
         const val AUTH_EMULATOR_PORT = 9099
         const val FIRESTORE_EMULATOR_PORT = 8080
-        const val STORAGE_EMULATOR_PORT = 9199
-        const val FUNCTIONS_EMULATOR_PORT = 5001
 
         fun fromBuildConfig(): FirebaseConfig = FirebaseConfig(
             apiKey = BuildConfig.FIREBASE_API_KEY.trim(),

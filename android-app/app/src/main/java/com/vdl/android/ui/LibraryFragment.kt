@@ -1,8 +1,5 @@
 package com.vdl.android.ui
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
@@ -16,24 +13,16 @@ import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
-import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
-import com.vdl.android.AccountActivity
-import com.vdl.android.CloudPlayerActivity
 import com.vdl.android.MainActivity
 import com.vdl.android.R
-import com.vdl.android.auth.AuthUser
-import com.vdl.android.cloud.CloudError
-import com.vdl.android.cloud.CloudLibrary
-import com.vdl.android.cloud.CloudSyncStatus
-import com.vdl.android.cloud.CloudTexts
+import com.vdl.android.cloud.SocialRepository
 import com.vdl.android.data.CookieText
 import com.vdl.android.data.DateFilter
 import com.vdl.android.data.LibraryEntry
@@ -43,8 +32,6 @@ import com.vdl.android.databinding.FragmentLibraryBinding
 import com.vdl.android.download.DownloadViewModel
 import com.vdl.android.util.ShareUtils
 import com.vdl.android.util.formatFileSize
-import com.vdl.android.util.formatVideoCount
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -64,12 +51,7 @@ class LibraryFragment : Fragment() {
     private var currentFilter: DateFilter = DateFilter.ALL
     private var specificDate: LocalDate? = null
 
-    private var cloudCardHeight = 0
-    private var cloudCardTopMargin = 0
-    private var cloudCardHidden = false
-    private var cloudCardAnimator: ValueAnimator? = null
-    private var scrollDownDistance = 0
-    private var scrollUpDistance = 0
+    private val social by lazy { SocialRepository.get(requireContext()) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -99,7 +81,6 @@ class LibraryFragment : Fragment() {
         adapter = VideoAdapter(
             onPlay = ::playVideo,
             onMore = ::showVideoMenu,
-            onRetryUpload = viewModel::retryUpload,
         )
         binding.videoGrid.layoutManager =
             GridLayoutManager(requireContext(), calculateSpanCount())
@@ -113,102 +94,12 @@ class LibraryFragment : Fragment() {
         binding.emptyAction.setOnClickListener {
             (requireActivity() as MainActivity).openDownloadTab()
         }
-        binding.cloudAction.setOnClickListener { openAccount() }
-        binding.cloudCard.setOnClickListener { openAccount() }
-        setupCloudCardScrollBehavior()
 
         setupSearch()
         binding.filterButton.setOnClickListener { showFilterDialog() }
         updateFilterButton()
         observeData()
         applyFilter()
-    }
-
-    private fun openAccount() {
-        if (!viewModel.cloudConfigured()) return
-        startActivity(Intent(requireContext(), AccountActivity::class.java))
-    }
-
-    private val cloudCardScrollSlop: Int
-        get() = (CLOUD_CARD_SCROLL_SLOP_DP * resources.displayMetrics.density).toInt()
-
-    private fun setupCloudCardScrollBehavior() {
-        binding.cloudCard.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
-            val params = view.layoutParams as ViewGroup.MarginLayoutParams
-            if (!cloudCardHidden && params.height == ViewGroup.LayoutParams.WRAP_CONTENT) {
-                cloudCardHeight = view.height
-                cloudCardTopMargin = params.topMargin
-            }
-        }
-        binding.videoGrid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (dy > 0) {
-                    scrollDownDistance += dy
-                    scrollUpDistance = 0
-                    if (scrollDownDistance >= cloudCardScrollSlop) hideCloudCard()
-                } else if (dy < 0) {
-                    scrollUpDistance -= dy
-                    scrollDownDistance = 0
-                    if (scrollUpDistance >= cloudCardScrollSlop) showCloudCard()
-                }
-            }
-        })
-    }
-
-    private fun hideCloudCard() {
-        if (cloudCardHidden) return
-        cloudCardHidden = true
-        scrollDownDistance = 0
-        animateCloudCard(expand = false)
-    }
-
-    private fun showCloudCard() {
-        if (!cloudCardHidden) return
-        cloudCardHidden = false
-        scrollUpDistance = 0
-        animateCloudCard(expand = true)
-    }
-
-    private fun animateCloudCard(expand: Boolean) {
-        cloudCardAnimator?.cancel()
-        val card = binding.cloudCard
-        val params = card.layoutParams as ViewGroup.MarginLayoutParams
-        val startHeight = card.height
-        val endHeight = if (expand) cloudCardHeight else 0
-        val startMargin = params.topMargin
-        val endMargin = if (expand) cloudCardTopMargin else 0
-        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = CLOUD_CARD_ANIMATION_MILLIS
-            interpolator = FastOutSlowInInterpolator()
-            addUpdateListener { animation ->
-                val progress = animation.animatedFraction
-                params.height = (startHeight + (endHeight - startHeight) * progress).toInt()
-                params.topMargin = (startMargin + (endMargin - startMargin) * progress).toInt()
-                card.alpha = if (expand) progress else 1f - progress
-                card.layoutParams = params
-            }
-            addListener(object : AnimatorListenerAdapter() {
-                private var cancelled = false
-
-                override fun onAnimationCancel(animation: Animator) {
-                    cancelled = true
-                }
-
-                override fun onAnimationEnd(animation: Animator) {
-                    if (cancelled) return
-                    if (cloudCardHidden) {
-                        card.alpha = 0f
-                    } else {
-                        params.height = ViewGroup.LayoutParams.WRAP_CONTENT
-                        params.topMargin = cloudCardTopMargin
-                        card.alpha = 1f
-                        card.layoutParams = params
-                    }
-                }
-            })
-        }
-        cloudCardAnimator = animator
-        animator.start()
     }
 
     private fun setupSearch() {
@@ -367,88 +258,9 @@ class LibraryFragment : Fragment() {
                     }
                 }
                 launch {
-                    combine(
-                        viewModel.cloudAccount,
-                        viewModel.cloudLibrary,
-                        viewModel.cloudLoading,
-                        viewModel.cloudOffline,
-                        viewModel.cloudError,
-                    ) { account, library, loading, offline, error ->
-                        CloudCardState(account, library, loading, offline, error)
-                    }.collect(::renderCloudCard)
-                }
-                launch {
                     viewModel.messages.collect { message ->
                         Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT).show()
                     }
-                }
-            }
-        }
-    }
-
-    private fun renderCloudCard(state: CloudCardState) {
-        val configured = viewModel.cloudConfigured()
-        val signedIn = state.account != null
-        binding.cloudAction.isVisible = configured && !signedIn
-        binding.cloudCard.isEnabled = configured
-
-        when {
-            !configured -> {
-                binding.cloudTitle.setText(R.string.cloud_card_unavailable_title)
-                binding.cloudSubtitle.setText(R.string.cloud_card_unavailable_subtitle)
-                binding.cloudProgress.isVisible = false
-            }
-
-            !signedIn -> {
-                binding.cloudTitle.setText(R.string.cloud_card_signed_out_title)
-                binding.cloudSubtitle.setText(R.string.cloud_card_signed_out_subtitle)
-                binding.cloudProgress.isVisible = false
-            }
-
-            else -> {
-                binding.cloudTitle.text = state.account?.email
-                    ?.takeIf { it.isNotBlank() }
-                    ?: getString(R.string.cloud_card_signed_in_title)
-
-                val library = state.library
-                val usage = library?.usage
-                val quota = library?.limits?.userQuotaBytes ?: 0L
-                val count = library?.videos?.size ?: 0
-                val offlineSuffix = if (state.offline) {
-                    "\n" + getString(R.string.cloud_card_offline)
-                } else {
-                    ""
-                }
-                binding.cloudSubtitle.text = when {
-                    state.loading && library == null ->
-                        getString(R.string.cloud_card_syncing)
-                    state.error != null && library == null ->
-                        CloudTexts.error(requireContext(), state.error) + offlineSuffix
-                    usage != null && quota > 0 ->
-                        getString(
-                            R.string.cloud_usage_summary,
-                            formatFileSize(requireContext(), usage.totalBytes),
-                            formatFileSize(requireContext(), quota),
-                            formatVideoCount(requireContext(), count),
-                        ) + offlineSuffix
-                    else -> getString(R.string.cloud_card_syncing)
-                }
-
-                if (usage != null && quota > 0) {
-                    binding.cloudProgress.isVisible = true
-                    binding.cloudProgress.isIndeterminate = false
-                    val percent = ((usage.totalBytes * 100L) / quota)
-                        .toInt()
-                        .coerceIn(0, 100)
-                    binding.cloudProgress.setProgressCompat(percent, true)
-                } else {
-                    binding.cloudProgress.isVisible = state.loading
-                    binding.cloudProgress.isIndeterminate = true
-                }
-
-                if (state.error != null && library != null) {
-                    binding.cloudSubtitle.text =
-                        CloudTexts.error(requireContext(), state.error) + offlineSuffix
                 }
             }
         }
@@ -493,29 +305,20 @@ class LibraryFragment : Fragment() {
     }
 
     private fun playVideo(item: LibraryEntry) {
-        val local = item.local?.takeIf { it.hasSource }
-        if (local != null) {
-            runCatching {
-                ShareUtils.play(requireContext(), local)
-            }.onFailure {
-                Snackbar.make(binding.root, R.string.no_player, Snackbar.LENGTH_SHORT).show()
-            }
+        val local = item.local.takeIf { it.hasSource }
+        if (local == null) {
+            Snackbar.make(binding.root, R.string.no_player, Snackbar.LENGTH_SHORT).show()
             return
         }
-        val cloud = item.cloud
-        if (cloud == null || !cloud.isAvailable) {
-            Snackbar.make(binding.root, R.string.cloud_video_not_ready, Snackbar.LENGTH_SHORT).show()
-            return
+        runCatching {
+            ShareUtils.play(requireContext(), local)
+        }.onFailure {
+            Snackbar.make(binding.root, R.string.no_player, Snackbar.LENGTH_SHORT).show()
         }
-        startActivity(
-            Intent(requireContext(), CloudPlayerActivity::class.java)
-                .putExtra(CloudPlayerActivity.EXTRA_VIDEO_ID, cloud.id)
-                .putExtra(CloudPlayerActivity.EXTRA_TITLE, item.title),
-        )
     }
 
     private fun shareVideo(item: LibraryEntry) {
-        val local = item.local?.takeIf { it.hasSource } ?: return
+        val local = item.local.takeIf { it.hasSource } ?: return
         runCatching {
             ShareUtils.share(requireContext(), local)
         }.onFailure {
@@ -540,28 +343,13 @@ class LibraryFragment : Fragment() {
         val popup = PopupMenu(requireContext(), anchor)
         popup.menuInflater.inflate(R.menu.menu_video_item, popup.menu)
         val local = item.local?.takeIf { it.hasSource }
-        val cloud = item.cloud
-        val signedIn = viewModel.cloudAccount.value != null
-        val uploading = item.syncStatus == CloudSyncStatus.UPLOADING
+        val signedIn = social.account.value != null
 
         popup.menu.findItem(R.id.action_share).isVisible = local != null
-        popup.menu.findItem(R.id.action_share_followers).isVisible =
-            signedIn && cloud?.isAvailable == true
+        popup.menu.findItem(R.id.action_share_followers).isVisible = signedIn && local != null
         popup.menu.findItem(R.id.action_open_original).isVisible =
             !item.webpageUrl.isNullOrBlank()
-        popup.menu.findItem(R.id.action_backup).isVisible =
-            signedIn && local != null && cloud == null && !uploading
-        popup.menu.findItem(R.id.action_retry_upload).isVisible =
-            local != null && (
-                item.syncStatus == CloudSyncStatus.FAILED ||
-                    (cloud != null && !cloud.isAvailable && !uploading)
-                )
-        popup.menu.findItem(R.id.action_download_local).isVisible =
-            cloud != null && local == null
-        popup.menu.findItem(R.id.action_delete_local).isVisible =
-            local != null && cloud != null
-        popup.menu.findItem(R.id.action_delete_cloud).isVisible = cloud != null
-        popup.menu.findItem(R.id.action_delete).isVisible = local != null && cloud == null
+        popup.menu.findItem(R.id.action_delete).isVisible = local != null
 
         popup.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
@@ -577,22 +365,6 @@ class LibraryFragment : Fragment() {
                     viewModel.shareToFollowers(item)
                     true
                 }
-                R.id.action_backup, R.id.action_retry_upload -> {
-                    viewModel.backupToCloud(item)
-                    true
-                }
-                R.id.action_download_local -> {
-                    viewModel.downloadCloudCopy(item)
-                    true
-                }
-                R.id.action_delete_local -> {
-                    confirmDeleteLocal(item)
-                    true
-                }
-                R.id.action_delete_cloud -> {
-                    confirmDeleteCloud(item)
-                    true
-                }
                 R.id.action_delete -> {
                     confirmDeleteLocal(item)
                     true
@@ -604,38 +376,12 @@ class LibraryFragment : Fragment() {
     }
 
     private fun confirmDeleteLocal(item: LibraryEntry) {
-        val cloudKept = item.cloud != null
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle(
-                if (cloudKept) R.string.delete_local_title else R.string.delete_video_title,
-            )
-            .setMessage(
-                if (cloudKept) {
-                    getString(R.string.delete_local_message, item.title)
-                } else {
-                    getString(R.string.delete_video_message, item.title)
-                },
-            )
+            .setTitle(R.string.delete_video_title)
+            .setMessage(getString(R.string.delete_video_message, item.title))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.delete) { _, _ ->
                 viewModel.deleteLocalCopy(item)
-            }
-            .create()
-
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setTextColor(ContextCompat.getColor(requireContext(), R.color.vdl_error))
-        }
-        dialog.show()
-    }
-
-    private fun confirmDeleteCloud(item: LibraryEntry) {
-        val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.delete_cloud_title)
-            .setMessage(getString(R.string.delete_cloud_message, item.title))
-            .setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.delete) { _, _ ->
-                viewModel.deleteCloudVideo(item)
             }
             .create()
 
@@ -662,20 +408,10 @@ class LibraryFragment : Fragment() {
     }
 
     override fun onDestroyView() {
-        cloudCardAnimator?.cancel()
-        cloudCardAnimator = null
         binding.videoGrid.adapter = null
         super.onDestroyView()
         _binding = null
     }
-
-    private data class CloudCardState(
-        val account: AuthUser?,
-        val library: CloudLibrary?,
-        val loading: Boolean,
-        val offline: Boolean,
-        val error: CloudError?,
-    )
 
     companion object {
         private const val KEY_FILTER = "filter"
@@ -683,7 +419,5 @@ class LibraryFragment : Fragment() {
         private const val KEY_QUERY = "query"
         private const val KEY_PLATFORM = "platform"
         private const val DATE_PICKER_TAG = "date_picker"
-        private const val CLOUD_CARD_ANIMATION_MILLIS = 200L
-        private const val CLOUD_CARD_SCROLL_SLOP_DP = 24
     }
 }

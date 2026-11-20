@@ -87,15 +87,30 @@ class DownloadFailureClassifierTest {
     }
 
     @Test
-    fun networkFailureRetriesWithIpv4Once() {
+    fun genericDownloadErrorsAreNotBlamedOnTheNetwork() {
+        assertEquals(
+            FailureKind.OTHER,
+            DownloadFailureClassifier.classify(
+                "ERROR: unable to download video data: HTTP Error 400: Bad Request",
+            ),
+        )
+    }
+
+    @Test
+    fun networkFailureRetriesWithIpv4ThenAnonymously() {
         val plan = RequestPlan(useCookies = true, forceIpv4 = false)
         assertEquals(
             RequestPlan(useCookies = true, forceIpv4 = true),
             DownloadFailureClassifier.nextPlan(plan, "The read operation timed out"),
         )
+        val ipv4 = RequestPlan(useCookies = true, forceIpv4 = true)
+        assertEquals(
+            RequestPlan(useCookies = false, forceIpv4 = true),
+            DownloadFailureClassifier.nextPlan(ipv4, "The read operation timed out"),
+        )
         assertNull(
             DownloadFailureClassifier.nextPlan(
-                RequestPlan(useCookies = true, forceIpv4 = true),
+                RequestPlan(useCookies = false, forceIpv4 = true),
                 "The read operation timed out",
             ),
         )

@@ -11,16 +11,17 @@ Instagram Reel（或帖子）与 YouTube Shorts 链接，自动识别平台并�
 确认后立即下载。支持 YouTube、Instagram 与 X 视频。1.1.0 起新增可选的 VDL 邮箱账号
 （注册、登录、邮箱验证、找回密码、删除账号，基于 Firebase Authentication），
 与视频平台 Cookie 完全独立；下载不需要登录。1.2.0 起设置页可切换
-**English / 中文（简体）/ 跟随系统**，语言选择持久保存。1.3.0 起登录用户下载的视频
-可自动备份到私有云端视频库，并在其他设备同步；后端使用 Firebase Storage + Firestore +
-Cloud Functions，代码与部署说明见 [cloud-backend/README.md](cloud-backend/README.md)。
+**English / 中文（简体）/ 跟随系统**，语言选择持久保存。2.0.0 起改用 **Firebase Lite**：
+账号、公开资料、关注/关注者与关注动态只依赖 Authentication + Firestore（免费档，
+客户端直连 + 安全规则），不再需要 Cloud Functions、Cloud Storage 或 Blaze；
+云端视频备份/云端视频库已移除，下载的视频只保存在本机。
 安装包与构建说明见 [android-app/README.md](android-app/README.md)。
 
 1.3.1 是本次源码审查后的修复版（下载取消竞态、离线令牌刷新、云端删除近期认证等）；
 1.3.2 修复切到后台时下载被取消的问题：下载改由应用级前台服务承载，返回应用后状态仍在，
 进程被系统回收时会显示“下载已中断”并可继续重试。1.3.3 让视频库页的云服务提示卡片
 在向下浏览列表时自动收起、向上滚动时重新展开；1.3.4 在每个视频卡片下方显示该视频/帖子的
-点赞数（下载时读取，并随云端备份同步）。1.3.5 修复应用内登录 Instagram 后仍提示“需要登录或
+点赞数（下载时读取）。1.3.5 修复应用内登录 Instagram 后仍提示“需要登录或
 验证”的问题：内置 yt-dlp 升级到 2026.10.26，登录完成会自动保存 Cookie。1.3.6 是
 2026-11-06 代码审查后的修复版：下载恢复状态按下载尝试隔离、云端请求可随协程/任务取消、
 账号请求不再影响其他账号、云端完成时校验实际存储字节的哈希，CLI 仅在确认视频文件完整时
@@ -31,21 +32,24 @@ Cloud Functions，代码与部署说明见 [cloud-backend/README.md](cloud-backe
 旧版本下载的视频会在首次启动时自动迁移（Android 10 及以上）。1.3.9 新增最左侧的
 **时间轴** Tab：按下载日期（今天 / 昨天 / 具体日期）分组展示已下载的视频，每行右侧的
 分享按钮可直接调用系统分享面板发送视频文件。1.4.0 新增社交功能：公开 @账号名、关注/关注者、
-找人关注，以及“关注动态”——下载完成并备份到云端后自动分享给关注者（可在个人主页关闭，
-可逐条删除；动态只展示作品信息与原链接）。1.4.1 修复启动时页面与底部 Tab 选中状态不一致的问题：
+找人关注，以及“关注动态”；1.4.1 修复启动时页面与底部 Tab 选中状态不一致的问题：
 冷启动固定显示并高亮“下载”，重建与后台恢复时沿用上一次的 Tab。1.4.2 起安装包内置 Firebase
-配置（项目 `vdl-download`），账号登录、云备份与关注动态可直接使用；云端函数与规则需按
-`cloud-backend/README.md` 部署。1.4.3 起 Instagram 与 X 均可在应用内登录并自动保存 Cookie，
-YouTube 可在应用内粘贴 Cookie 头或 cURL（Google 禁止嵌入式登录）。以上版本与 1.3.0 使用同一
-调试签名，可直接覆盖安装。
+配置（项目 `vdl-download`）。1.4.3 起 Instagram 与 X 均可在应用内登录并自动保存 Cookie，
+YouTube 可在应用内粘贴 Cookie 头或 cURL（Google 禁止嵌入式登录）。2.0.0 移除云端视频
+备份与 Cloud Functions 依赖：下载完成后按“分享到关注者”开关直接发布动态，社交功能只需
+Authentication + Firestore。2.0.1 修复部分 X 视频解析成功但下载超时的问题：X 优先选择
+带音轨的直链 MP4，避免 HLS 分片在移动网络下超时；网络失败会依次尝试 IPv4 与匿名请求。
+2.1.0 将下载页右上角的设置齿轮移到底部第四个 Tab“我的 / My”，账号、平台登录、语言与
+版本信息都集中在这里。以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
 
-- 推荐安装包：[VDL-1.4.3-arm64.apk](VDL-1.4.3-arm64.apk)（arm64 手机，约 64 MB）
-- 通用安装包：[VDL-1.4.3.apk](VDL-1.4.3.apk)（含 armeabi-v7a / x86_64，约 156 MB）
+- 推荐安装包：[VDL-2.1.0-arm64.apk](VDL-2.1.0-arm64.apk)（arm64 手机，约 63 MB）
+- 通用安装包：[VDL-2.1.0.apk](VDL-2.1.0.apk)（含 armeabi-v7a / x86_64，约 156 MB）
 - 需要登录或验证：Instagram / X 可在应用内登录并自动保存 Cookie；YouTube 请在设置页粘贴
   Cookie 头或 cURL（也可继续导入 cookies.txt）。
-- VDL 账号与云端视频库需在构建时配置 Firebase（API Key / App ID / Project ID / Storage
-  Bucket）并部署 `cloud-backend`；未配置时账号页与云卡片会明确提示，下载功能不受影响。
-  配置步骤见 [android-app/README.md](android-app/README.md#配置真实后端账号--云端视频库)。
+- VDL 账号与关注动态使用 Firebase Lite：在 Firebase 控制台启用邮箱登录、创建 Firestore，
+  并把 [`firebase/firestore.rules`](firebase/firestore.rules) 粘贴到规则页即可；
+  不需要 Blaze、CLI 或云函数。下载的视频只保存在本机，删除账号不会删除本机视频。
+  配置步骤见 [android-app/README.md](android-app/README.md#配置-firebase-lite账号--关注动态)。
 
 ### YouTube 提示“需要登录或验证”
 
@@ -211,8 +215,9 @@ vdl/
 tests/
   __init__.py
   test_links.py         链接解析单元测试
-cloud-backend/          云视频库后端（Cloud Functions、规则、部署配置、集成测试）
-android-app/            原生 Android 应用（双 Tab、账号、云端视频库）
+firebase/firestore.rules   Firebase Lite 安全规则（粘贴到 Firebase 控制台）
+cloud-backend/             1.4.x 云端视频备份后端（2.0.0 不使用，保留备用）
+android-app/               原生 Android 应用（时间轴 / 下载 / 视频库、账号、关注动态）
 requirements.txt
 ```
 

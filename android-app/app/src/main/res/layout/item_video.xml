@@ -28,24 +28,6 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
-        <TextView
-            android:id="@+id/cloud_only_badge"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_duration_badge"
-            android:paddingStart="7dp"
-            android:paddingTop="3dp"
-            android:paddingEnd="7dp"
-            android:paddingBottom="3dp"
-            android:text="@string/cloud_only_badge"
-            android:textColor="@android:color/white"
-            android:textSize="10sp"
-            android:visibility="gone"
-            app:layout_constraintStart_toStartOf="@id/thumbnail"
-            app:layout_constraintTop_toTopOf="@id/thumbnail" />
-
         <ImageView
             android:layout_width="32dp"
             android:layout_height="32dp"
@@ -158,22 +140,6 @@
                 android:visibility="gone"
                 app:drawableStartCompat="@drawable/ic_favorite"
                 app:drawableTint="@color/vdl_error" />
-
-            <TextView
-                android:id="@+id/sync_status"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:background="@drawable/bg_status_chip"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:paddingStart="8dp"
-                android:paddingTop="3dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="3dp"
-                android:textColor="@color/vdl_primary"
-                android:textSize="10sp"
-                android:visibility="gone" />
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 

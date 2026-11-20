@@ -1,7 +1,5 @@
 package com.vdl.android.data
 
-import com.vdl.android.cloud.CloudSyncStatus
-import com.vdl.android.cloud.CloudVideo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,8 +20,6 @@ class TimelineGroupingTest {
             uri = "content://media/external/video/media/$name",
             displayName = "$name.mp4",
         ),
-        cloud = null,
-        syncStatus = CloudSyncStatus.LOCAL_ONLY,
     )
 
     private fun at(date: LocalDate, hour: Int): Long =
@@ -50,26 +46,8 @@ class TimelineGroupingTest {
     }
 
     @Test
-    fun excludesCloudOnlyAndMissingSources() {
+    fun excludesMissingSources() {
         val day = LocalDate.of(2026, 11, 8)
-        val cloudOnly = LibraryEntry(
-            local = null,
-            cloud = CloudVideo(
-                id = "cloud-1",
-                status = "available",
-                fileName = "remote.mp4",
-                title = "Remote",
-                creator = "",
-                platform = "YouTube",
-                durationSeconds = 10,
-                webpageUrl = "https://youtu.be/x",
-                sourceId = "x",
-                sizeBytes = 2048,
-                contentType = "video/mp4",
-                downloadedAt = at(day, 8),
-            ),
-            syncStatus = CloudSyncStatus.SYNCED,
-        )
         val missingSource = LibraryEntry(
             local = VideoItem(
                 file = null,
@@ -78,12 +56,10 @@ class TimelineGroupingTest {
                 sizeBytes = 0,
                 uri = null,
             ),
-            cloud = null,
-            syncStatus = CloudSyncStatus.LOCAL_ONLY,
         )
 
         val days = TimelineGrouping.group(
-            listOf(cloudOnly, missingSource, local("kept", day, 10)),
+            listOf(missingSource, local("kept", day, 10)),
             zone,
         )
 

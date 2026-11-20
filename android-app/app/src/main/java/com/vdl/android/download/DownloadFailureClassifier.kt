@@ -58,15 +58,19 @@ internal object DownloadFailureClassifier {
      * 下一次尝试使用的请求方式；返回 null 表示不再重试。
      *
      * - 鉴权类失败：若当前带了 Cookie，则改为匿名再试一次（失效 Cookie 会挡住匿名可用的内容）。
-     * - 网络类失败：若还没强制 IPv4，则用 IPv4 再试一次（部分移动网络的 IPv6 不通）。
+     * - 网络类失败：先强制 IPv4；仍失败且带着 Cookie 时，再退回匿名请求。
+     *   X 的 CDN 对部分 Cookie/网络组合会返回连接重置或超时，匿名请求往往可用。
      */
     fun nextPlan(current: RequestPlan, raw: String?): RequestPlan? =
         when (classify(raw)) {
             FailureKind.LOGIN ->
                 if (current.useCookies) current.copy(useCookies = false) else null
 
-            FailureKind.NETWORK ->
-                if (!current.forceIpv4) current.copy(forceIpv4 = true) else null
+            FailureKind.NETWORK -> when {
+                !current.forceIpv4 -> current.copy(forceIpv4 = true)
+                current.useCookies -> current.copy(useCookies = false)
+                else -> null
+            }
 
             else -> null
         }
@@ -87,7 +91,9 @@ internal object DownloadFailureClassifier {
     )
     private val RATE_LIMIT_HINTS = listOf("429", "rate limit", "too many requests")
     private val NETWORK_HINTS = listOf(
-        "timed out", "timeout", "network", "connection", "unable to download",
-        "urlopen", "getaddrinfo", "name resolution", "certificate verify failed",
+        "timed out", "timeout", "network", "connection", "urlopen",
+        "getaddrinfo", "name resolution", "certificate verify failed",
+        "connection reset", "connection refused", "remote end closed",
+        "incomplete read", "read operation timed out",
     )
 }

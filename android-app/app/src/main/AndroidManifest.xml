@@ -47,11 +47,6 @@
         </activity>
 
         <activity
-            android:name=".SettingsActivity"
-            android:exported="false"
-            android:label="@string/settings_title" />
-
-        <activity
             android:name=".AccountActivity"
             android:exported="false"
             android:label="@string/auth_account_title"
@@ -81,11 +76,6 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
-            android:name=".CloudPlayerActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden"
-            android:exported="false" />
-
-        <activity
             android:name=".CookieLoginActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="false"
@@ -107,12 +97,6 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"
             android:stopWithTask="false" />
-
-        <!-- WorkManager 后台上传使用 dataSync 前台服务；Android 14 需要显式类型。 -->
-        <service
-            android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
-            tools:node="merge" />
 
         <!-- Android 12 及以下由 AppCompat 持久化应用内语言选择。 -->
         <service

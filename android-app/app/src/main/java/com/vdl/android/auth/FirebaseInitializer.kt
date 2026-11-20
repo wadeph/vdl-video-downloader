@@ -4,7 +4,6 @@ import android.content.Context
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.storage.FirebaseStorage
 
 /**
  * 在没有 google-services.json 的情况下，用显式的 [FirebaseConfig] 初始化默认 FirebaseApp。
@@ -43,10 +42,6 @@ object FirebaseInitializer {
                     FirebaseFirestore.getInstance().useEmulator(
                         config.emulatorHost,
                         FirebaseConfig.FIRESTORE_EMULATOR_PORT,
-                    )
-                    FirebaseStorage.getInstance().useEmulator(
-                        config.emulatorHost,
-                        FirebaseConfig.STORAGE_EMULATOR_PORT,
                     )
                     android.util.Log.i(
                         "VDL",

@@ -2,15 +2,16 @@
 
 把 Python 版 VDL 的下载能力搬到手机上的原生 Android 应用：内嵌 yt-dlp、Python 与 FFmpeg，
 无需电脑或服务器，直接在手机上解析并下载视频。1.1.0 起加入可选的 VDL 邮箱账号体系
-（Firebase Authentication），与 Instagram / YouTube / X 的平台登录互不影响。1.3.0 起，
-登录用户下载的视频可以自动备份到私有云端视频库，并在其他设备同步（Firebase Storage +
-Firestore + Cloud Functions；后端代码见 [`cloud-backend`](../cloud-backend/README.md)）。
+（Firebase Authentication），与 Instagram / YouTube / X 的平台登录互不影响。
+2.0.0 起改用 **Firebase Lite**：账号、公开资料、关注/关注者与关注动态只依赖
+Authentication + Firestore，客户端直连并用安全规则约束权限；不再需要 Cloud Functions、
+Cloud Storage、Blaze 或 `firebase deploy`。云端视频备份/云端视频库已移除，视频只保存在本机。
 
 1.3.1 是本次源码审查后的修复版（下载取消竞态、离线令牌刷新、云端删除近期认证等）；
 1.3.2 修复切到后台时下载被取消的问题：下载由应用级前台服务承载，返回应用后状态仍在；
 若进程仍被系统回收，会恢复为“下载已中断”并保留 URL/进度供重试。
 1.3.3 让视频库页的云服务提示卡片在向下浏览时自动收起、向上滚动时重新展开。
-1.3.4 在每个视频卡片下方显示点赞数；点赞数在下载时由 yt-dlp 读取，并随云端备份同步。
+1.3.4 在每个视频卡片下方显示点赞数；点赞数在下载时由 yt-dlp 读取。
 1.3.5 修复应用内登录 Instagram 后仍提示“需要登录或验证”的问题：内置 yt-dlp 升级到
 2026.10.26，并在登录完成后自动保存 Cookie。1.3.6 修复下载恢复状态串扰、云请求无法随
 任务取消、旧账号请求影响新账号、云端完成时未校验实际存储字节等问题；CLI 仅在确认视频
@@ -19,20 +20,24 @@ Firestore + Cloud Functions；后端代码见 [`cloud-backend`](../cloud-backend
 明确提示登录或 Cookie 失效。1.3.8 起视频发布到系统媒体库 `Movies/VDL`，相册与文件管理器
 可直接查看，卸载应用不再删除；旧版本下载的视频首次启动时自动迁移（Android 10 及以上）。
 1.3.9 新增最左侧的“时间轴”Tab：按日期分组展示已下载的视频，每行右侧按钮直接分享文件。
-1.4.0 新增社交：公开 @账号名、关注/关注者、找人关注，以及“关注动态”；下载并备份到云端后
-自动分享给关注者（默认开启，可在个人主页关闭，可逐条删除；动态只含作品信息与原链接）。
+1.4.0 新增社交：公开 @账号名、关注/关注者、找人关注，以及“关注动态”。
 1.4.1 修复启动时页面内容与底部 Tab 高亮不一致：冷启动固定“下载”，重建/后台恢复沿用上次 Tab。
-1.4.2 安装包内置 Firebase 配置（项目 `vdl-download`），账号与社交入口不再显示“未配置”；
-云端函数与规则仍需按 `cloud-backend/README.md` 部署。1.4.3 支持 Instagram 与 X 应用内登录
+1.4.2 安装包内置 Firebase 配置（项目 `vdl-download`）。1.4.3 支持 Instagram 与 X 应用内登录
 （自动保存 Cookie），YouTube 支持在应用内粘贴 Cookie 头或 cURL，不再需要传 cookies.txt 文件。
+2.0.0 移除云端视频备份、WorkManager 上传与云函数依赖：下载完成后按开关直接发布到关注动态，
+社交配置只需在 Firebase 控制台启用邮箱登录、创建 Firestore 并粘贴规则。
+2.0.1 修复部分 X 视频“能显示简介和缩略图、但下载超时”的问题：X 优先下载带音轨的直链
+MP4，不再走逐片 HLS；网络失败时依次尝试 IPv4 与匿名请求，并区分网络错误与其他下载错误。
+2.1.0 把下载页右上角的设置齿轮移到下方第四个 Tab“我的 / My”：账号、视频平台登录、
+语言与版本信息集中在该 Tab，下载页保留更简洁的单入口。
 以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
 
 ## 安装包
 
 | 文件 | 适用设备 | 大小 |
 | --- | --- | --- |
-| [`VDL-1.4.3-arm64.apk`](../VDL-1.4.3-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 64 MB |
-| [`VDL-1.4.3.apk`](../VDL-1.4.3.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
+| [`VDL-2.1.0-arm64.apk`](../VDL-2.1.0-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 63 MB |
+| [`VDL-2.1.0.apk`](../VDL-2.1.0.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
 
 系统要求：Android 8.0（API 26）及以上。
 
@@ -46,18 +51,19 @@ APK 为 debug 签名，可直接侧载安装：
 
 SHA-256：
 
-- arm64：`A435786C2D422779D3D61979D63578F0C9E4065EC1F366E08DDE7D8DF038D408`
-- 通用：`59AF0AF33895474643BA2F4B923A37A94184B96319F77A3C7A303AAC86A98587`
+- arm64：`7EAFF4ECCB8028FAEFC90BC2C50CF0BD7DDC1AF6CFB9C824985083FDA7DD4279`
+- 通用：`83BC4BC05A39781B85BB23A3A306F15536F2D1BA22278655D62912F9D0563025`
 
-> 这两个安装包**已内置 Firebase 配置**（项目 `vdl-download`）：账号注册/登录、云备份与
-> 关注动态会在云端函数与规则部署完成后可用。1.4.1 及更早的安装包未内置配置，账号页会
-> 显示“认证服务未配置”。
+> 这两个安装包**已内置 Firebase 配置**（项目 `vdl-download`）：注册/登录后即可设置账号名、
+> 关注他人并查看关注动态。若要在自己的 Firebase 项目中使用，按下方 Lite 步骤配置后重新构建。
+> 2.0.x 不再包含云端视频库，下载的视频只在本机。
 
 ## 功能
 
-- **下载页**：只保留一个主操作。紧凑头部（应用名 + 设置图标）位于安全区域顶部下方约 8% 处；
+- **下载页**：只保留一个主操作。紧凑头部（应用名）位于安全区域顶部下方约 8% 处；
   标题、支持说明、链接输入框、下载按钮与“登录与账号”作为一个整体，在头部与底部导航之间
   垂直居中。链接输入框配有明确的“粘贴”按钮，输入内容后右侧常驻清除按钮。
+  设置入口已移到下方第四个 **我的 / My** Tab，下载页不再有齿轮。
 - **分享接收**：在 Instagram、YouTube 或 X 中点“分享”，选择“下载到 VDL”。
   应用会先显示平台与规范化链接的确认弹窗；点“下载”后自动切换到下载页并开始下载，
   点“取消”则直接返回原应用。分享文本中的标题、正文和多余参数都能自动提取链接。
@@ -66,28 +72,25 @@ SHA-256：
   失败时给出具体原因，并提供重试或“打开登录与账号”；已下载的视频提示“已下载此视频”。
 - **视频库**：3:4 预览卡片，带时长角标、最多两行标题、创作者 · 平台、下载时间与文件大小；
   标题与创作者支持搜索；筛选弹窗同时提供平台与下载时间；副标题显示视频数量与总占用。
-- **卡片操作**：点卡片直接播放；标题旁的“⋯”菜单提供分享、查看原链接（没有原链接时自动隐藏）、
-  删除视频。删除会二次确认，并一并移除源文件与本地索引。
-- **登录与账号**：账号管理独立在设置页，分别显示 Instagram / YouTube / X 的连接状态；
-  支持应用内登录 Instagram、导入电脑导出的 `cookies.txt`、移除 Cookie。
-  Cookie 仅保存在应用内部，不占用下载主流程。
-- **VDL 账号（可选）**：设置页的“我的账号”支持邮箱注册、登录、邮箱验证、密码找回、
+- **卡片操作**：点卡片直接播放；标题旁的“⋯”菜单提供分享、分享到关注者、查看原链接
+  （没有原链接时自动隐藏）、删除视频。删除会二次确认，并一并移除源文件与本地索引。
+- **我的 / My**：底部第四个 Tab，集中账号与设置：我的账号、视频平台登录
+  （Instagram / X 应用内登录、YouTube Cookie 粘贴/导入）、语言切换与版本信息。
+- **VDL 账号（可选）**：“我的”Tab 里的“我的账号”支持邮箱注册、登录、邮箱验证、密码找回、
   退出登录与删除账号。账号与视频平台 Cookie 完全独立；下载视频不需要注册。
-  登录后，新下载完成的视频会自动排队上传到你的私有云端视频库；访客或未登录时的
-  下载只留在本机，登录后可在卡片菜单里手动“备份到云端”。
-- **云端视频库**：登录后视频库会把本机文件与云端记录合并为一张卡片，显示
-  “等待上传 / 正在上传 / 已保存到云端 / 上传失败 · 重试 / 仅保存在本机”等状态；
-  只有云端的视频带“仅云端”角标，可在线播放或“下载到本机”。云卡片显示已用空间 /
-  账号配额。上传使用 WorkManager 后台上传（带前台通知与指数退避），失败保留本机文件，
-  可随时重试；上传目标由后端预约，重复请求不会重复计费或产生重复记录。
-- **云端删除与隐私**：卡片菜单区分“删除本机副本”“删除云端视频”；删除云端会二次确认
-  并说明影响所有设备，本机文件保留。退出登录会清除本机云端缓存并取消上传任务，
-  但不删除本机视频，也不会显示上一个账号的云端库。删除账号前会先清理云端对象与元数据。
-- **语言切换**：设置页的“语言”支持 **English / 中文（简体）/ 跟随系统**，切换后整个界面
+  登录后可设置公开 @账号名、关注他人、查看关注者与关注动态；下载完成的视频会在
+  “分享到关注者”开启时自动发布一条动态（只含作品信息与原链接，不含视频文件）。
+  未登录或关闭分享时，视频只留在本机。
+- **社交与隐私**：账号资料、关注关系与动态由客户端直接写入 Firestore，
+  由 [`firebase/firestore.rules`](../firebase/firestore.rules) 保证只有本人可修改自己的数据、
+  只有关注者能读动态。删除账号会同时删除自己的动态、关注关系、账号名与资料；
+  本机已下载的视频不受影响。视频文件不会上传到云端，换机后需自行迁移。
+- **语言切换**：“我的”Tab 的“语言”支持 **English / 中文（简体）/ 跟随系统**，切换后整个界面
   （包括下载错误、账号与提示文案）立即更新；选择会持久保存，重启应用后仍然生效。
   使用 AndroidX AppCompat 的 per-app locale，并在 Android 13+ 通过 `localeConfig`
   接入系统的“应用语言”设置。
-- **视觉统一**：紫色主色，选中 Tab 与筛选使用淡紫色；底部导航为“下载 / 视频库”。
+- **视觉统一**：紫色主色，选中 Tab 与筛选使用淡紫色；底部导航为
+  “时间轴 / 下载 / 视频库 / 我的”。
 
 支持的链接形式：
 
@@ -163,7 +166,7 @@ Chrome 提示 `Failed to decrypt with DPAPI` 是 Chrome 127+ 的 App-Bound Encry
 
 说明：
 
-- 应用内登录目前只针对 Instagram；YouTube / X 受限内容请使用 `cookies.txt`。
+- 应用内登录支持 Instagram 与 X；YouTube 受限内容请粘贴 Cookie 头/cURL 或导入 `cookies.txt`。
 - Cookie 等同于登录凭证，请勿分享；应用只保存在本机内部存储，可在设置页随时“移除”。
 - 保存时提示“未检测到登录会话”，说明登录或验证尚未完成；完成后再保存。
 - 手机网络必须能访问对应平台；在受限网络中请先开启系统级 VPN/代理。
@@ -171,8 +174,9 @@ Chrome 提示 `Failed to decrypt with DPAPI` 是 Chrome 127+ 的 App-Bound Encry
 ## VDL 账号（可选）
 
 账号体系使用 [Firebase Authentication](https://firebase.google.com/docs/auth/android/manage-users)
-的邮箱/密码登录，个人资料保存在 Firestore 的 `profiles/{uid}`。它与视频平台的登录状态、
-Cookie 完全分离：下载受限内容仍然通过设置页的“视频平台登录（可选）”处理。
+的邮箱/密码登录；公开资料、账号名、关注关系与关注动态保存在 Firestore。
+它与视频平台的登录状态、Cookie 完全分离：下载受限内容仍然通过设置页的
+“视频平台登录（可选）”处理。
 
 ### 功能与行为
 
@@ -182,65 +186,50 @@ Cookie 完全分离：下载受限内容仍然通过设置页的“视频平台�
   失败后保留已输入的邮箱。
 - 找回密码：输入邮箱后显示中性确认文案（不暴露邮箱是否注册），重置在邮件打开的页面完成。
 - 我的账号：显示邮箱与验证状态，提供“重置密码”“退出登录”“删除账号”。
-  删除需要二次确认；登录超过 5 分钟时会要求重新输入密码（近期认证），再删除认证记录与
-  Firestore 个人资料。删除前还会先清理云端视频、缩略图与云端元数据；云端清理失败会中止
-  账号删除并明确提示，避免账号已删而文件残留。
+  删除需要二次确认；登录超过 5 分钟时会要求重新输入密码（近期认证），随后依次删除
+  自己的动态、关注关系、账号名、Firestore 资料与认证记录。本机视频不会被删除。
 - 会话：由 Firebase SDK 持久化，重启应用保持登录；账号被删除/停用或令牌失效时自动回到未登录状态。
-- 数据边界：本机只缓存 `uid / 邮箱 / 验证状态` 与云端视频库元数据，从不保存密码或令牌；
-  退出登录或切换账号会清空账号缓存与云端库缓存、取消上传任务，但不删除本机视频文件。
-- 云端归属：每个视频记录都归属于当前登录 uid；列表、播放、下载、删除与配额都由后端按
-  `request.auth.uid` 校验，客户端不直接读写云端元数据或对象。
+- 数据边界：本机只缓存 `uid / 邮箱 / 验证状态`，从不保存密码或令牌；视频文件从不上传。
+  退出登录或切换账号会清空本机账号缓存，但不删除本机视频。
+- 数据归属：`profiles/{uid}`、`handles/{handleLower}`、`follows/{follower}_{followee}`、
+  `users/{uid}/posts/{postId}` 均由安全规则约束：只有本人能写自己的数据，动态只对本人和
+  关注者可见；关注动态采用客户端“拉模式”（先读关注列表，再读取对方最近 20 条动态）。
 
-### 配置真实后端（账号 + 云端视频库）
+### 配置 Firebase Lite（账号 + 关注动态）
 
-未配置时账号页会显示“认证服务未配置”，视频库云卡片会显示“云服务未配置”；
-**下载与本机视频库不受任何影响**。要启用账号与云端视频库：
+未配置时账号页会显示“Firebase 尚未配置”，**下载与本机视频库不受任何影响**。
+Lite 模式只需要 Firebase 控制台，不需要 CLI、云函数或 Blaze：
 
-1. 在 [Firebase 控制台](https://console.firebase.google.com/) 新建项目，添加 Android 应用，
-   包名填 `com.vdl.android`。
+1. 在 [Firebase 控制台](https://console.firebase.google.com/) 新建项目，
+   添加 Android 应用，包名填 `com.vdl.android`。
 2. Authentication → Sign-in method，启用“电子邮件/密码”。
-3. 创建 Firestore 数据库（标准版）与 Cloud Storage 存储桶；升级到 **Blaze 计划**
-   （Cloud Functions 部署与定时清理需要）。完整后端代码、数据库结构、规则与部署步骤见
-   [`cloud-backend/README.md`](../cloud-backend/README.md)。
-4. 部署后端：
-
-   ```powershell
-   cd cloud-backend
-   npm install
-   firebase login
-   firebase use --add          # 选择你的项目
-   npm run deploy              # functions + firestore rules/indexes + storage rules
-   ```
-
-   首次调用 API 时会自动创建 `config/limits` 默认值（单文件 500 MB、每用户 5 GB，
-   可在控制台修改）。
-   同时在 Firebase 控制台确认 Storage 桶名；新项目可能是
-   `<projectId>.firebasestorage.app`，旧项目通常是 `<projectId>.appspot.com`。
-5. 打开项目的 `google-services.json`，把 `api_key`、`mobilesdk_app_id`、`project_id`、
-   `storage_bucket` 写入 `android-app/local.properties`（该文件已被 .gitignore 忽略）：
+3. Firestore Database → 创建数据库（生产模式，位置按需选择，例如 `asia-east1`）。
+4. 打开 Firestore → 规则，把仓库中的
+   [`firebase/firestore.rules`](../firebase/firestore.rules) 整段粘贴并发布。
+5. 从 `google-services.json` 取 `api_key`、`mobilesdk_app_id`、`project_id`，
+   写入 `android-app/local.properties`（该文件已被 .gitignore 忽略）：
 
    ```properties
    vdl.firebase.apiKey=AIza...
    vdl.firebase.appId=1:1234567890:android:abcd...
    vdl.firebase.projectId=your-project-id
-   vdl.firebase.storageBucket=your-project-id.appspot.com
    ```
 
    也可以改用环境变量 `VDL_FIREBASE_API_KEY` / `VDL_FIREBASE_APP_ID` /
-   `VDL_FIREBASE_PROJECT_ID` / `VDL_FIREBASE_STORAGE_BUCKET`。
+   `VDL_FIREBASE_PROJECT_ID`。
 6. 重新构建并安装 APK。邮箱/密码登录不需要配置 SHA-1；只有在加入 Google/手机号登录时才需要。
 7. 可在 Authentication → Templates 把验证邮件与重置邮件模板改成中文。
-8. 客户端通过 Cloud Functions 的 Callable HTTPS 端点（默认 `us-central1`）访问后端；
-   APK 内只有 Firebase 客户端配置，没有服务账号私钥或管理员密钥。
 
 > 应用使用显式的 `FirebaseOptions` 初始化，不依赖 google-services Gradle 插件，
-> 因此缺少配置时也能正常构建；配置只影响账号与云端视频库。
+> 因此缺少配置时也能正常构建；配置只影响账号与社交功能。
+> `cloud-backend/` 目录保留在仓库中供以后恢复云端视频备份，但 2.0.0 不参与构建、
+> 也不需要部署。
 
 ### 本地端到端验证（Firebase 模拟器）
 
 ```powershell
-# 在 cloud-backend 目录：启动 Auth / Firestore / Storage / Functions
-npx firebase-tools emulators:start --only auth,firestore,storage,functions --project demo-vdl
+# 在 android-app 目录：只启动 Auth / Firestore
+npx firebase-tools emulators:start --only auth,firestore --project demo-vdl
 ```
 
 `local.properties` 使用模拟器配置后重新构建 debug 包：
@@ -249,29 +238,27 @@ npx firebase-tools emulators:start --only auth,firestore,storage,functions --pro
 vdl.firebase.apiKey=fake-api-key
 vdl.firebase.appId=1:1234567890:android:abcdef123456
 vdl.firebase.projectId=demo-vdl
-vdl.firebase.storageBucket=demo-vdl.appspot.com
 vdl.authEmulator=true
 vdl.authEmulatorHost=10.0.2.2
 ```
 
 `demo-` 前缀的项目不会连接真实后端；Android 模拟器通过 `10.0.2.2` 访问宿主机的
-Auth 9099 / Firestore 8080 / Storage 9199 / Functions 5001。debug 包已允许明文流量，
-仅用于本地模拟器。`vdl.authEmulator=true` 会同时启用这四个模拟器。
-验证邮件与重置链接可在 Auth 模拟器的 `oobCodes` 接口或模拟器日志中获取。
-**正式安装包不要保留 `vdl.authEmulator=true`**。
+Auth 9099 / Firestore 8080。验证邮件与重置链接可在 Auth 模拟器的 `oobCodes`
+接口或模拟器日志中获取。**正式安装包不要保留 `vdl.authEmulator=true`**。
 
 ## 项目结构
 
 ```text
 android-app/
   app/src/main/java/com/vdl/android/
-    MainActivity.kt              双 Tab 容器（Fragment show/hide）
+    MainActivity.kt              四 Tab 容器（时间轴 / 下载 / 视频库 / 我的）
     ShareActivity.kt             分享目标：提取平台链接、确认后交给下载页
-    SettingsActivity.kt          设置页：我的账号、语言切换、平台连接状态、Cookie 登录/导入/移除
     AccountActivity.kt           我的账号：邮箱、验证状态、重置密码、退出、删除
     AuthActivity.kt              登录 / 注册 / 验证邮箱 / 找回密码容器
-    CookieLoginActivity.kt       应用内 Instagram 登录、WebView Cookie 捕获
-    CloudPlayerActivity.kt       云端视频播放（申请短期 URL + VideoView）
+    CookieLoginActivity.kt       应用内 Instagram / X 登录、WebView Cookie 捕获
+    ProfileActivity.kt           个人主页：账号名、简介、分享开关、我的动态
+    UserProfileActivity.kt       他人主页：关注/取消关注、动态列表
+    SocialListActivity.kt        关注者 / 关注中列表
     VdlApp.kt                    Coil 视频帧解码器 + Firebase 初始化
     auth/
       AuthRepository.kt          Firebase 认证入口、会话监听、错误映射、删除流程
@@ -287,26 +274,29 @@ android-app/
       VideoItem.kt               视频条目与文件名标题解析
       VideoMetadata.kt           视频元数据（创作者/平台/时长/原链接）存取
       VideoRepository.kt         下载目录扫描、元数据合并、安全删除
-      VideoFilter.kt             关键词 / 平台 / 日期筛选（纯函数，含云端合并条目）
-      LibraryEntry.kt            本机 + 云端合并卡片与上传状态（可单测）
+      VideoFilter.kt             关键词 / 平台 / 日期筛选（纯函数）
+      LibraryEntry.kt            本机视频卡片（只包装 VideoItem）
+      SocialModels.kt            资料、关注、动态与分页模型
+      HandleValidator.kt         账号名校验与规范化（可单测）
+      TimelineGrouping.kt        时间轴按日期分组（可单测）
       CookieStore.kt             cookies.txt 存储、导入与移除
       CookieText.kt              Cookie 格式校验、平台状态识别、WebView Cookie 转 Netscape
     cloud/
-      CloudApi.kt                Callable HTTPS API 客户端（Bearer ID token）
-      CloudRepository.kt         云端库同步、缓存清理、上传调度、播放/下载/删除
-      CloudUploadScheduler.kt    WorkManager 任务、进度与状态映射
-      CloudUploadWorker.kt       哈希/缩略图/后台上传/完整性确认/重试
-      CloudLibraryCache.kt       离线元数据缓存（退出登录时删除）
-      CloudModels.kt             云端 API 模型、错误与上传状态
-      CloudTexts.kt              云端错误/状态的中英文文案映射
+      SocialRepository.kt        资料/关注/动态的 Firestore 直连实现与账号清理
+      CloudModels.kt             CloudError / CloudException
+      CloudTexts.kt              错误文案的中英文映射
     download/
       YtDlpEngine.kt             yt-dlp/FFmpeg 初始化、信息获取、下载、更新、错误映射
-      DownloadViewModel.kt       下载状态机、协程、视频列表 StateFlow
+      DownloadController.kt      应用级下载会话与前台服务协作
+      DownloadViewModel.kt       下载状态机、协程、本机视频列表 StateFlow
       DownloadUiState.kt         获取信息/下载/成功/已存在/取消/失败状态
     ui/
       DownloadFragment.kt        下载输入、粘贴/清除、信息与进度状态卡
-      LibraryFragment.kt         搜索、平台+日期筛选、云卡片、合并菜单、分享/播放/删除
-      VideoAdapter.kt            3:4 卡片、同步状态、仅云端角标 + Coil 缩略图
+      SettingsFragment.kt        “我的”Tab：账号卡、平台登录、语言与版本
+      LibraryFragment.kt         搜索、平台+日期筛选、分享/播放/删除
+      VideoAdapter.kt            3:4 卡片 + Coil 缩略图
+      TimelineFragment.kt        按日期分组的时间轴与系统分享
+      TimelineAdapter.kt / FeedAdapter.kt / SocialUserAdapter.kt
       auth/
         LoginFragment.kt          登录表单、加载/错误处理
         RegisterFragment.kt       注册表单、行内校验
@@ -316,28 +306,29 @@ android-app/
     util/
       ShareUtils.kt              ACTION_SEND / ACTION_VIEW + FileProvider
       Formatters.kt              大小、日期、时长、剩余时间格式化
-  app/src/main/res/              布局（下载页/视频库/卡片/筛选弹窗/设置页/账号/登录注册）、图标、主题、菜单
+  app/src/main/res/              布局、图标、主题、菜单
                                  values/strings.xml 中文，values-en/strings.xml English
                                  xml/locales_config.xml 应用内语言（en / zh-CN）
   app/src/test/java/...          LinkParserTest / VideoLibraryTest / CookieTextTest /
-                                 AuthValidatorTest / AuthErrorCodesTest / CloudLibraryMergeTest
+                                 AuthValidatorTest / AuthErrorCodesTest / HandleValidatorTest /
+                                 TimelineGroupingTest / DownloadFailureClassifierTest 等
   firebase.json                  Firebase 模拟器端口与规则入口
-  firestore.rules                profiles/{uid} 的安全规则
-cloud-backend/                   Cloud Functions、云端规则、部署配置与集成测试
+firebase/firestore.rules         Lite 模式安全规则（粘贴到 Firebase 控制台）
+cloud-backend/                   1.4.x 云端视频备份后端（2.0.0 不使用，保留备用）
 ```
 
 设计要点：
 
-- 下载在 `Dispatchers.IO` 执行，`StateFlow` 驱动 UI；`ViewModel` 为 Activity 作用域，
-  切换 Tab 或旋转屏幕不会丢失下载状态。
+- 下载在 `Dispatchers.IO` 执行，`StateFlow` 驱动 UI；下载会话由应用级控制器与前台服务
+  持有，切换 Tab、旋转屏幕或退出 Activity 都不会丢失下载状态。
 - 下载前先用 yt-dlp 获取信息（可取消），再进入下载阶段；完成后把标题、创作者、平台、
   时长与原链接写入应用内部的 `video_metadata.json`，视频库据此展示更易识别的卡片。
+- 下载完成后，若已登录、已设置账号名且“分享到关注者”开启，客户端直接写入
+  `users/{uid}/posts/{postId}`；失败只记录日志，不影响下载结果。
+- 关注动态采用拉模式：读取关注列表（上限 500），分批并发读取每位作者最近 20 条动态，
+  合并后按时间倒序展示；不需要服务端 fan-out 或云函数。
 - 下载页内容最大宽度 600dp 并居中；视频库列数根据 `screenWidthDp` 计算（2/3/4/5 列），
   小屏可滚动，大屏/平板不会拉伸。
-- 云端上传使用 WorkManager：每个文件一个唯一任务，WorkManager 负责后台调度与指数退避；
-  Worker 计算 SHA-256、预约配额、上传视频/缩略图，最后由后端校验大小与哈希后才标记完成。
-- 视频库用 `LibraryMerger` 把本机 `cloudId` / `remoteId` 与云端记录合并；只有云端记录的
-  卡片显示“仅云端”，本机文件存在时可直接离线播放。
 - 深色/浅色主题均由 `values` 与 `values-night` 颜色资源提供。
 
 ## 构建
@@ -360,64 +351,37 @@ cd android-app
 仓库配置在 `settings.gradle.kts` 中使用阿里云镜像 + Google/Maven Central，便于国内网络构建；
 如在其它网络环境，可删除镜像仓库。`local.properties` 中的 SDK 路径需按本机情况调整。
 
-账号与云端视频库需要 Firebase 配置（见“VDL 账号（可选）”“配置真实后端”）。
+账号与关注动态需要 Firebase Lite 配置（见“VDL 账号（可选）→ 配置 Firebase Lite”）。
 若 `local.properties` 中没有 `vdl.firebase.*`，构建仍会成功，只是安装包内的账号页显示
-“认证服务未配置”、视频库云卡片显示“云服务未配置”。代码中没有任何明文密钥或服务账号
-文件，运行时也不会打印密码、ID token 或签名 URL。
+“Firebase 尚未配置”。代码中没有任何明文密钥或服务账号文件，运行时也不会打印密码或 ID token。
 
 当前 `app/build.gradle.kts` 默认打入 `arm64-v8a / armeabi-v7a / x86_64` 三种 ABI；
 如需更小的 arm64 包，把 `abiFilters` 改为仅 `arm64-v8a` 后重新构建。
 
 ## 验证情况
 
-- 67 项 JVM 单元测试通过（YouTube / Instagram / X 链接识别、分享文本链接提取、
-  标题解析与“Video by”回退、关键词/平台/日期筛选、Cookie 格式校验与平台状态识别、
-  邮箱/密码校验 9 项、认证错误码映射 6 项，以及本机/云端合并与上传状态 9 项）。
-- Android 模拟器（API 36）：下载页、错误与取消状态、视频库网格、空状态、搜索、
-  平台+日期筛选弹窗、筛选空状态、⋯ 菜单、删除确认、分享面板均通过 UI 层级与截图验证。
-- 下载页布局已验证：头部按可用高度 8% 下移；内容组上下留白分别约 556px / 557px；
-  较短屏幕（1080×1800）下留白约 280px / 281px；键盘打开时底部导航保持在键盘上方，
-  输入框与“下载视频”同时可见，内容仍可滚动。系统状态栏/导航栏通过 WindowInsets 适配。
-- 分享流程已验证：系统分享面板显示“下载到 VDL”；Instagram Reel、YouTube Shorts 与
-  X 链接均能提取并显示确认弹窗；确认后自动预填链接并进入下载状态；无链接文本会提示
-  “无法识别分享内容”；应用停留在视频库时收到分享会自动切回下载页。
-- 删除流程已验证：删除后源文件消失、`video_metadata.json` 对应条目移除、
-  视频计数与占用统计更新、空状态显示正常。
-- 设置页 Cookie 流程已验证：导入测试 `cookies.txt` 后 Instagram / YouTube / X 分别显示
-  “已连接”，移除确认后状态回到“未连接”并删除文件。
-- 应用内登录页已成功加载 Instagram 登录表单；WebView 捕获到 6 个匿名 Cookie，
-  `sessionid` 检测与保存拦截正常。未使用真实账号完成最终登录，需用户自行登录验证。
-- 视频信息获取阶段会在模拟器上等待网络；点击“取消”可立即回到“已取消下载”并显示“重试”。
-  本机模拟器无可用外网，完整下载未在该环境跑完；手机网络可正常访问平台时即可完成。
-- X 链接规范化（x.com / twitter.com / mobile 与短链拒绝）通过单元测试。
-- VDL 账号流程已在 Firebase Auth / Firestore 官方模拟器上端到端验证：
-  注册并发送验证邮件 → 打开验证链接 → “我已验证”刷新为已验证 → 退出 → 登录 →
-  强制停止应用后仍保持登录 → 密码重置（通过邮件链接完成）→ 用新密码登录 →
-  切换第二个账号（本机缓存只保留新 uid/邮箱/验证状态）→ 删除账号（认证记录与
-  `profiles/{uid}` 同时消失）→ 服务端删除用户后回到应用自动变为未登录并清空缓存。
-- 表单与错误提示已验证：空邮箱/密码/确认密码、密码少于 8 位、两次密码不一致、
-  重复邮箱（“该邮箱已注册”）、错误密码（“邮箱或密码不正确”且保留已输入邮箱）。
-- 登录/注册页在键盘弹出时仍可滚动，主要按钮位于键盘上方且不被遮挡；
-  表单组在头部与底部之间垂直居中。
-- 未配置 Firebase 的安装包会显示“认证服务未配置”与“云服务未配置”，下载与本机视频库保持可用。
-- 语言切换已验证：设置页选择 English 后，下载页、设置页、错误提示与底部导航全部切换为英文；
-  选择 中文（简体）后切回中文；强制停止应用再启动，所选语言仍然保留。
-  中文与英文资源共 297 项，名称完全对齐；链接校验、下载组件与云端错误也已改为可本地化文案。
-- 云后端集成测试已在 Auth / Firestore / Storage / Functions 官方模拟器上通过
-  （`cloud-backend/test/integration.mjs`）：预约→上传→完整性确认→列表→播放 URL 拉取真实字节；
-  错误大小被 Storage 规则拒绝；重复 begin/finalize 不重复计配额；两用户隔离；
-  单文件与配额上限；删除对象/文档/用量；退出登录与非法 token；账号删除前的云端清理。
-- Android 云端流程已在 API 36 模拟器验证：登录后云卡片显示 `0 B / 5.4 GB · 0 videos`；
-  已有本机视频“备份到云端”依次显示“等待上传”→“已保存到云端”，云卡片用量更新；
-  上传完成后本机与云端合并为一张卡片，无重复条目；删除本机副本后变为“仅云端”卡片，
-  可在线播放（系统 MediaPlayer 通过后端签发的 URL 成功解码 1080×1920 视频）；
-  “下载到本机”恢复文件并重新合并；删除云端视频后对象、Firestore 记录与用量归零，
-  本机文件保留；第二个账号登录后云端库为 0、看不到第一个账号的云端视频；
-  退出登录后云卡片恢复为“登录”状态、云端缓存与账号缓存被清空，本机视频仍在。
-- 未完成真机弱网长时中断下载的复现；后端已验证重复预约/确认幂等，Android WorkManager
-  在网络失败时返回 `retry` 并按指数退避重试，本机文件在失败时始终保留。
-- 图标安全区已验证：自适应图标前景缩放到画布的 52%，在桌面/应用信息页渲染时
-  白色图形完整居中，四周留白约 14–25px（以实测 122px 可见图标为基准），不再被图标遮罩裁切。
-- 真实 Firebase 项目的部署、Blaze 计费、V4 签名 URL、邮件实际送达、控制台模板与配额
-  无法在本机验证；上述流程已用官方模拟器覆盖同一套 SDK/HTTP 调用，生产环境签名 URL
-  需要按 `cloud-backend/README.md` 部署后由真实项目签发。
+- 121 项 JVM 单元测试通过（17 个测试类）：链接识别与分享文本提取、标题解析、
+  关键词/平台/日期筛选、Cookie 格式校验与平台状态识别、账号名校验、时间轴分组、
+  下载失败分类与重试策略、X 格式选择、邮箱/密码校验、认证错误码映射等。
+- `:app:compileDebugKotlin`、`:app:assembleDebug` 与 `:app:testDebugUnitTest` 均通过；
+  `aapt2 dump badging` 确认两个安装包为 `versionCode 29 / versionName 2.1.0`，
+  arm64 包仅含 `arm64-v8a`，通用包含三种 ABI。
+- X 下载修复已用同版本 yt-dlp（2026.10.26）在桌面复验：同一链接的
+  `b[ext=mp4]/b/bv*+ba` 选中 `http-2176`（1080×608，含 H.264 视频与 AAC 音轨），
+  直链下载约 7.4 MB 成功；旧选择 `bv*+ba/b` 会走 37 个 HLS 分片并明显更慢。
+- dex 检查确认不再包含 `CloudRepository`、`CloudUploadWorker`、`CloudApi`、
+  `CloudPlayerActivity` 等旧云端视频类。
+- Android 模拟器（API 36）历史验证仍适用于下载与本地视频库：下载页、错误与取消状态、
+  视频库网格、空状态、搜索、平台+日期筛选弹窗、⋯ 菜单、删除确认、分享面板、
+  Cookie 导入与语言切换均通过 UI 层级与截图验证。
+- 2.0.0 的改动（移除云卡片、云端菜单项与 WorkManager 上传，下载完成直接发布动态，
+  账号删除改为客户端清理）已通过编译和单元测试，尚未在设备上复验；
+  需要真机完成“注册 → 设置账号名 → 下载 → 另一账号关注 → 动态出现”的端到端验证。
+- 2.1.0 的“我的”Tab 由原设置页迁移而来：四个 Tab 的高亮/内容同步沿用 1.4.1 的单一状态
+  机制，账号、语言与 Cookie 逻辑原样保留；已通过编译与单元测试，尚未在设备上做切换与
+  语言重建的点击验证。
+- 未配置 Firebase 的安装包会显示“Firebase 尚未配置”，下载与本机视频库保持可用。
+- 关注动态为拉模式：关注 N 人时首屏发出 N 次 posts 查询（单次 20 条，并发 10），
+  适合个人/小规模使用；大规模关注时首屏会变慢。
+- 真实 Firebase 控制台配置、邮件实际送达与规则发布需要你按上方步骤操作；
+  本地开发可用 Auth / Firestore 官方模拟器（端口 9099 / 8080）验证。

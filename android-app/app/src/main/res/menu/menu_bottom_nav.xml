@@ -18,4 +18,9 @@
         android:icon="@drawable/ic_videos"
         android:title="@string/tab_library" />
 
+    <item
+        android:id="@+id/nav_my"
+        android:icon="@drawable/ic_person"
+        android:title="@string/tab_my" />
+
 </menu>

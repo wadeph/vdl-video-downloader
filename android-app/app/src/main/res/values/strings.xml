@@ -12,6 +12,7 @@
     <string name="tab_timeline">时间轴</string>
     <string name="tab_download">下载</string>
     <string name="tab_library">视频库</string>
+    <string name="tab_my">我的</string>
 
     <string name="timeline_title">时间轴</string>
     <string name="timeline_summary">下载完成的视频会按日期显示在这里</string>
@@ -42,7 +43,7 @@
     <string name="profile_following">关注中</string>
     <string name="profile_posts">分享</string>
     <string name="profile_share_switch">分享下载到关注者</string>
-    <string name="profile_share_hint">下载完成并备份到云端后会自动分享；只展示作品信息与原链接。</string>
+    <string name="profile_share_hint">下载完成后会自动分享给关注者；只展示作品信息与原链接。</string>
     <string name="profile_share_hint_no_handle">设置账号名后才能开启分享。</string>
     <string name="profile_my_posts">我分享的动态</string>
     <string name="profile_posts_empty">还没有分享任何动态</string>
@@ -102,7 +103,6 @@
     <string name="inspecting_button">获取信息…</string>
     <string name="video_untitled">未命名视频</string>
     <string name="account_entry">登录与账号</string>
-    <string name="settings">设置</string>
     <string name="back">返回</string>
 
     <string name="status_preparing_title">正在获取视频信息…</string>
@@ -127,7 +127,6 @@
     <string name="open_account_settings">打开登录与账号</string>
     <string name="cancel">取消</string>
 
-    <string name="settings_title">设置</string>
     <string name="account_section_title">我的账号</string>
     <string name="account_summary_signed_out">未登录 · 登录或注册</string>
     <string name="account_summary_signed_in">%1$s · %2$s</string>
@@ -261,18 +260,17 @@
     <string name="auth_reset_password_action">重置密码</string>
     <string name="auth_logout_action">退出登录</string>
     <string name="auth_delete_action">删除账号</string>
-    <string name="auth_account_local_note">登录后，新下载的视频会自动备份到你的私有云端视频库；本机文件不会被自动删除。退出登录或删除账号都不会删除本机已下载的视频。</string>
+    <string name="auth_account_local_note">登录后，新下载的视频会按你的设置自动分享给关注者；本机文件不会被自动删除。退出登录或删除账号都不会删除本机已下载的视频。</string>
 
     <string name="auth_logout_title">退出登录？</string>
-    <string name="auth_logout_message">退出后会清除本机的云端视频库缓存，本机已下载的视频不会被删除；重新登录后可继续同步。</string>
+    <string name="auth_logout_message">退出后时间轴与个人资料会停止刷新，本机已下载的视频不会被删除；重新登录后可继续使用账号与关注功能。</string>
     <string name="auth_logout_done">已退出登录。</string>
 
     <string name="auth_delete_title">删除账号？</string>
-    <string name="auth_delete_message">确定删除 %1$s 吗？账号、个人资料与云端视频（含缩略图）会从服务器删除，操作不可恢复。本机已下载的视频会保留。</string>
+    <string name="auth_delete_message">确定删除 %1$s 吗？账号、个人资料、动态与关注关系会从服务器删除，操作不可恢复。本机已下载的视频会保留。</string>
     <string name="auth_delete_confirm">删除</string>
-    <string name="auth_delete_progress">正在删除账号与云端视频…</string>
-    <string name="auth_delete_done">账号与云端视频已删除。</string>
-    <string name="auth_delete_cloud_failed">云端数据删除失败，账号未删除：%1$s</string>
+    <string name="auth_delete_progress">正在删除账号…</string>
+    <string name="auth_delete_done">账号已删除。</string>
     <string name="auth_delete_profile_warning">账号已删除，但个人资料未能删除：%1$s</string>
     <string name="auth_delete_partial_failure">个人资料已删除，但登录账号未能删除：%1$s</string>
     <string name="auth_delete_profile_removed_reauth">个人资料已删除，请重新输入密码完成账号删除。</string>
@@ -376,57 +374,15 @@
     <string name="cookie_error_invalid">Cookie 内容无效</string>
     <string name="cookie_error_replace">无法替换旧的 Cookie 文件</string>
 
-    <!-- 云端视频库 -->
+    <!-- 账号与社交 -->
     <string name="video_count">%1$d 个视频</string>
-    <string name="cloud_only_badge">仅云端</string>
-    <string name="cloud_status_local_only">仅保存在本机</string>
-    <string name="cloud_status_queued">等待上传</string>
-    <string name="cloud_status_uploading">正在上传 %1$d%%</string>
-    <string name="cloud_status_synced">已保存到云端</string>
-    <string name="cloud_status_failed">上传失败 · 重试</string>
-    <string name="cloud_status_failed_with_message">上传失败 · 重试：%1$s</string>
 
-    <string name="cloud_card_signed_in_title">云端视频库</string>
-    <string name="cloud_card_signed_out_title">云端视频库</string>
-    <string name="cloud_card_signed_out_subtitle">登录 VDL 账号后，新下载的视频会自动备份，并在其他设备同步。</string>
-    <string name="cloud_sign_in">登录</string>
-    <string name="cloud_card_unavailable_title">云服务未配置</string>
-    <string name="cloud_card_unavailable_subtitle">完成 cloud-backend 部署与 Firebase 配置后，视频会自动备份并跨设备同步。</string>
-    <string name="cloud_card_syncing">正在同步云端视频库…</string>
-    <string name="cloud_card_offline">离线：显示上次同步的云端视频库</string>
-    <string name="cloud_usage_summary">%1$s / %2$s · %3$s</string>
-
-    <string name="cloud_error_not_configured">云服务未配置。请先部署 VDL 云后端并填写 Firebase 配置。</string>
+    <string name="cloud_error_not_configured">Firebase 尚未配置。请先在 Firebase 控制台启用邮箱登录与 Firestore，并重新构建应用。</string>
     <string name="cloud_error_signed_out">请先登录 VDL 账号。</string>
     <string name="cloud_error_permission">登录状态已失效或没有访问权限，请重新登录。</string>
-    <string name="cloud_error_not_found">云端视频不存在或已被删除。</string>
-    <string name="cloud_error_quota">云端存储空间不足，请删除云端视频后重试。</string>
-    <string name="cloud_error_too_large">文件超过单个上传大小限制。</string>
-    <string name="cloud_error_invalid">上传参数无效，请重试。</string>
-    <string name="cloud_error_conflict">该视频已存在不同版本，请删除云端记录后重试。</string>
+    <string name="cloud_error_not_found">该内容不存在或已被删除。</string>
+    <string name="cloud_error_invalid">请求参数无效，请重试。</string>
+    <string name="cloud_error_conflict">该账号名已被使用，请换一个。</string>
     <string name="cloud_error_offline">网络连接失败，请检查网络后重试。</string>
-    <string name="cloud_error_server">云端服务暂时不可用，请稍后重试。</string>
-    <string name="cloud_error_storage">云端文件读写失败，请稍后重试。</string>
-    <string name="cloud_error_hash">文件校验失败，请重新下载后再上传。</string>
-    <string name="cloud_error_unknown">云端操作失败，请稍后重试。</string>
-
-    <string name="cloud_upload_queued">已加入云端上传队列。</string>
-    <string name="cloud_notification_title">正在上传视频到云端</string>
-    <string name="cloud_notification_channel">云端上传</string>
-    <string name="backup_to_cloud">备份到云端</string>
-    <string name="retry_upload">重试上传</string>
-    <string name="download_local_copy">下载到本机</string>
-    <string name="delete_local_copy">删除本机副本</string>
-    <string name="delete_cloud_video">删除云端视频</string>
-    <string name="delete_local_title">删除本机副本？</string>
-    <string name="delete_local_message">将从本机删除《%1$s》的视频文件。云端副本会保留，可在其他设备继续观看。</string>
-    <string name="delete_cloud_title">删除云端视频？</string>
-    <string name="delete_cloud_message">将从云端和所有设备移除《%1$s》，本机已下载的副本会保留。此操作无法撤销。</string>
-    <string name="local_copy_deleted_cloud_kept">已删除本机副本，云端视频仍保留。</string>
-    <string name="cloud_video_deleted">已删除云端视频。</string>
-    <string name="cloud_video_delete_failed">删除云端视频失败，请重试。</string>
-    <string name="cloud_download_started">正在下载到本机…</string>
-    <string name="cloud_download_done">已保存到本机。</string>
-    <string name="cloud_video_not_ready">视频尚未完成上传，暂时无法播放。</string>
-    <string name="cloud_player_error">无法播放该云端视频，请重试。</string>
+    <string name="cloud_error_unknown">操作失败，请稍后重试。</string>
 </resources>

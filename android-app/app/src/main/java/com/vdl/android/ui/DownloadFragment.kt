@@ -2,7 +2,6 @@ package com.vdl.android.ui
 
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -21,7 +20,6 @@ import coil.load
 import com.google.android.material.snackbar.Snackbar
 import com.vdl.android.MainActivity
 import com.vdl.android.R
-import com.vdl.android.SettingsActivity
 import com.vdl.android.VdlApp
 import com.vdl.android.databinding.FragmentDownloadBinding
 import com.vdl.android.download.DownloadUiState
@@ -109,13 +107,12 @@ class DownloadFragment : Fragment() {
         binding.viewLibraryButton.setOnClickListener {
             (requireActivity() as MainActivity).openLibraryTab()
         }
-        binding.settingsButton.setOnClickListener { openSettings() }
-        binding.accountButton.setOnClickListener { openSettings() }
-        binding.openAccountButton.setOnClickListener { openSettings() }
-    }
-
-    private fun openSettings() {
-        startActivity(Intent(requireContext(), SettingsActivity::class.java))
+        binding.accountButton.setOnClickListener {
+            (requireActivity() as MainActivity).openMyTab()
+        }
+        binding.openAccountButton.setOnClickListener {
+            (requireActivity() as MainActivity).openMyTab()
+        }
     }
 
     private fun submit() {

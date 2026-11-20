@@ -1,0 +1,61 @@
+rules_version = '2';
+
+// VDL · Firebase Lite 规则
+// 账号使用 Firebase Authentication；资料、关注与动态由客户端直接读写 Firestore。
+// 把本文件内容整段粘贴到 Firebase 控制台 → Firestore Database → 规则 → 发布即可。
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // 我是否关注了 ownerUid：动态只对作者本人和关注者可见。
+    function followsOwner(ownerUid) {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/follows/$(request.auth.uid + '_' + ownerUid));
+    }
+
+    // 公开资料：登录用户可读，只有本人可写。
+    match /profiles/{uid} {
+      allow read: if signedIn();
+      allow write: if isSelf(uid);
+    }
+
+    // 账号名占用：文档 ID 即小写账号名；他人无法覆盖，从而保证唯一。
+    match /handles/{handleLower} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update: if signedIn() &&
+        resource.data.uid == request.auth.uid &&
+        request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // 关注关系：只能创建/删除自己发起的关注。
+    match /follows/{followId} {
+      allow read: if signedIn();
+      allow create: if signedIn() &&
+        request.resource.data.followerUid == request.auth.uid &&
+        request.resource.data.followeeUid != request.auth.uid;
+      allow delete: if signedIn() && resource.data.followerUid == request.auth.uid;
+      allow update: if false;
+    }
+
+    // 分享的动态：本人可写，关注者可读；不涉及任何文件地址。
+    match /users/{uid}/posts/{postId} {
+      allow read: if isSelf(uid) || followsOwner(uid);
+      allow create, delete: if isSelf(uid);
+      allow update: if false;
+    }
+
+    // 其余集合（云视频、用量、旧 feed 等）在 Lite 模式下全部拒绝。
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

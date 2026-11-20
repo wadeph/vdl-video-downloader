@@ -1,5 +1,10 @@
 # VDL 云后端
 
+> **2.0.0 起停用**：Android 应用已改为 Firebase Lite（仅 Authentication + Firestore，
+> 客户端直连 + 安全规则），不再包含云端视频库，也不需要部署本目录的 Cloud Functions
+> 或 Storage。本目录代码保留在仓库中，供以后恢复云端视频备份时参考/启用；
+> 当前版本的配置步骤见 [`android-app/README.md`](../android-app/README.md#配置-firebase-lite账号--关注动态)。
+
 VDL 的私有云端视频库后端，与现有 Android 应用的 Firebase 账号体系共用同一个项目：
 
 - **Firebase Authentication**：沿用邮箱/密码账号、邮箱验证、密码重置与会话持久化。

@@ -19,9 +19,7 @@ import com.vdl.android.auth.AuthRepository
 import com.vdl.android.auth.AuthResult
 import com.vdl.android.auth.AuthUser
 import com.vdl.android.auth.DeleteResult
-import com.vdl.android.cloud.CloudException
-import com.vdl.android.cloud.CloudRepository
-import com.vdl.android.cloud.CloudTexts
+import com.vdl.android.cloud.SocialRepository
 import com.vdl.android.databinding.ActivityAccountBinding
 import com.vdl.android.databinding.DialogReauthBinding
 import com.vdl.android.ui.auth.AuthConfigBanner
@@ -33,7 +31,7 @@ class AccountActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityAccountBinding
     private val repository by lazy { AuthRepository.get(this) }
-    private val cloudRepository by lazy { CloudRepository.get(this) }
+    private val socialRepository by lazy { SocialRepository.get(this) }
 
     private var currentUser: AuthUser? = null
     private var deleting = false
@@ -195,8 +193,7 @@ class AccountActivity : AppCompatActivity() {
                 }
             }
 
-            // Confirm identity before any destructive operation. Cancelling the
-            // password dialog must leave the user's cloud library intact.
+            // Confirm identity before any destructive operation.
             if (repository.requiresRecentLogin()) {
                 hideProgressDialog()
                 deleting = false
@@ -204,22 +201,10 @@ class AccountActivity : AppCompatActivity() {
                 return@launch
             }
 
-            // 先清理云端视频与元数据；失败时中止删除账号，避免账号已删除但云端数据残留。
-            cloudRepository.cancelUploads()
-            try {
-                cloudRepository.deleteAccountCloudData()
-            } catch (error: CloudException) {
-                hideProgressDialog()
-                deleting = false
-                Toast.makeText(
-                    this@AccountActivity,
-                    getString(
-                        R.string.auth_delete_cloud_failed,
-                        CloudTexts.error(this@AccountActivity, error.error),
-                    ),
-                    Toast.LENGTH_LONG,
-                ).show()
-                return@launch
+            // 先清理社交数据（动态、关注、handle、资料），再由 AuthRepository 删除认证记录。
+            val uid = repository.currentUser()?.uid
+            if (uid != null) {
+                socialRepository.deleteAccountData(uid)
             }
 
             when (val result = repository.deleteAccount()) {

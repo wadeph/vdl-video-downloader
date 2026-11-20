@@ -4,8 +4,9 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import com.vdl.android.R
-import com.vdl.android.cloud.CloudRepository
+import com.vdl.android.cloud.SocialRepository
 import com.vdl.android.data.CookieStore
+import com.vdl.android.data.LibraryEntry
 import com.vdl.android.data.LinkParser
 import com.vdl.android.data.LinkResult
 import com.vdl.android.data.VideoRepository
@@ -37,7 +38,7 @@ class DownloadController private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val repository = VideoRepository(appContext)
     private val engine = YtDlpEngine(appContext, repository, CookieStore(appContext))
-    private val cloudRepository = CloudRepository.get(appContext)
+    private val socialRepository = SocialRepository.get(appContext)
     private val sessionStore = DownloadSessionStore(appContext)
     private val sessionPersistence = DownloadSessionPersistence(sessionStore)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -126,7 +127,6 @@ class DownloadController private constructor(context: Context) {
     private fun startUrl(url: String) {
         if (job?.isCompleted == false) return
 
-        val ownerUid = cloudRepository.account.value?.uid
         lastUrl = url
         val attempt = DownloadAttempt()
         activeAttempt = attempt
@@ -140,7 +140,7 @@ class DownloadController private constructor(context: Context) {
             .onFailure { Log.w(TAG, "could not start download service", it) }
 
         val newJob = scope.launch {
-            runDownload(url, attempt, ownerUid)
+            runDownload(url, attempt)
         }
         job = newJob
         newJob.invokeOnCompletion {
@@ -153,7 +153,6 @@ class DownloadController private constructor(context: Context) {
     private suspend fun runDownload(
         url: String,
         attempt: DownloadAttempt,
-        ownerUid: String?,
     ) {
         var lastProgressAt = 0L
         var lastSavedAt = 0L
@@ -212,13 +211,13 @@ class DownloadController private constructor(context: Context) {
                 ),
             )
 
-            // 仅对刚下载完成的新视频自动上传；已有本机视频需要用户显式“备份到云端”。
-            if (!outcome.alreadyExisted && ownerUid != null) {
-                cloudRepository.enqueueBackup(
-                    outcome.video,
-                    replace = false,
-                    expectedUid = ownerUid,
-                )
+            // 新下载完成且用户开启自动分享时，发布到关注者动态；失败不影响下载结果。
+            if (!outcome.alreadyExisted) {
+                runCatching {
+                    socialRepository.publishDownload(LibraryEntry(outcome.video))
+                }.onFailure {
+                    Log.w(TAG, "could not publish download to followers", it)
+                }
             }
         } catch (e: DownloadCancelledException) {
             finishCancelled(attempt)

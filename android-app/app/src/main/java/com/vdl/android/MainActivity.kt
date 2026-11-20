@@ -15,6 +15,7 @@ import androidx.fragment.app.Fragment
 import com.vdl.android.databinding.ActivityMainBinding
 import com.vdl.android.ui.DownloadFragment
 import com.vdl.android.ui.LibraryFragment
+import com.vdl.android.ui.SettingsFragment
 import com.vdl.android.ui.TimelineFragment
 
 class MainActivity : AppCompatActivity() {
@@ -23,6 +24,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var timelineFragment: TimelineFragment
     private lateinit var downloadFragment: DownloadFragment
     private lateinit var libraryFragment: LibraryFragment
+    private lateinit var settingsFragment: SettingsFragment
 
     /** 当前 Tab 的唯一真实来源；界面高亮与 Fragment 可见性都由它驱动。 */
     private var currentTabId: Int = R.id.nav_download
@@ -46,11 +48,14 @@ class MainActivity : AppCompatActivity() {
             timelineFragment = TimelineFragment()
             downloadFragment = DownloadFragment()
             libraryFragment = LibraryFragment()
+            settingsFragment = SettingsFragment()
             fragmentManager.beginTransaction()
                 .add(R.id.fragment_container, timelineFragment, TAG_TIMELINE)
                 .add(R.id.fragment_container, downloadFragment, TAG_DOWNLOAD)
                 .add(R.id.fragment_container, libraryFragment, TAG_LIBRARY)
+                .add(R.id.fragment_container, settingsFragment, TAG_SETTINGS)
                 .hide(libraryFragment)
+                .hide(settingsFragment)
                 .hide(timelineFragment)
                 .commitNow()
         } else {
@@ -60,11 +65,13 @@ class MainActivity : AppCompatActivity() {
                 as? DownloadFragment ?: DownloadFragment()
             libraryFragment = fragmentManager.findFragmentByTag(TAG_LIBRARY)
                 as? LibraryFragment ?: LibraryFragment()
+            settingsFragment = fragmentManager.findFragmentByTag(TAG_SETTINGS)
+                as? SettingsFragment ?: SettingsFragment()
         }
 
         binding.bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
-                R.id.nav_timeline, R.id.nav_download, R.id.nav_library -> {
+                R.id.nav_timeline, R.id.nav_download, R.id.nav_library, R.id.nav_my -> {
                     currentTabId = item.itemId
                     applyTab(item.itemId)
                     true
@@ -125,7 +132,8 @@ class MainActivity : AppCompatActivity() {
     private fun selectTab(itemId: Int) {
         if (itemId != R.id.nav_timeline &&
             itemId != R.id.nav_download &&
-            itemId != R.id.nav_library
+            itemId != R.id.nav_library &&
+            itemId != R.id.nav_my
         ) {
             return
         }
@@ -140,9 +148,14 @@ class MainActivity : AppCompatActivity() {
     /** 让 Fragment 可见性与 [itemId] 完全一致，重复调用结果相同。 */
     private fun applyTab(itemId: Int) {
         when (itemId) {
-            R.id.nav_timeline -> showTab(timelineFragment, downloadFragment, libraryFragment)
-            R.id.nav_download -> showTab(downloadFragment, timelineFragment, libraryFragment)
-            R.id.nav_library -> showTab(libraryFragment, timelineFragment, downloadFragment)
+            R.id.nav_timeline ->
+                showTab(timelineFragment, downloadFragment, libraryFragment, settingsFragment)
+            R.id.nav_download ->
+                showTab(downloadFragment, timelineFragment, libraryFragment, settingsFragment)
+            R.id.nav_library ->
+                showTab(libraryFragment, timelineFragment, downloadFragment, settingsFragment)
+            R.id.nav_my ->
+                showTab(settingsFragment, timelineFragment, downloadFragment, libraryFragment)
         }
     }
 
@@ -161,6 +174,10 @@ class MainActivity : AppCompatActivity() {
         selectTab(R.id.nav_download)
     }
 
+    fun openMyTab() {
+        selectTab(R.id.nav_my)
+    }
+
     companion object {
         const val EXTRA_SHARED_LINK = "shared_link"
 
@@ -168,5 +185,6 @@ class MainActivity : AppCompatActivity() {
         private const val TAG_TIMELINE = "timeline_fragment"
         private const val TAG_DOWNLOAD = "download_fragment"
         private const val TAG_LIBRARY = "library_fragment"
+        private const val TAG_SETTINGS = "settings_fragment"
     }
 }

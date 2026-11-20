@@ -33,6 +33,13 @@ class DownloadException(
 
 class DownloadCancelledException : Exception()
 
+/**
+ * X（Twitter）同时提供直链 MP4 与 HLS 分片；HLS 需要逐片下载再合并，
+ * 在移动网络下容易超时。X 优先选带音轨的直链 MP4，其他平台仍优先最佳画质。
+ */
+internal fun formatSelector(platform: String): String =
+    if (platform.equals("X", ignoreCase = true)) "b[ext=mp4]/b/bv*+ba" else "bv*+ba/b"
+
 /** 下载前获取的视频信息，用于下载中展示与视频库归档。 */
 data class VideoInfo(
     val id: String,
@@ -111,7 +118,7 @@ class YtDlpEngine(
         val template = File(downloadDir, "%(title).80s [%(id)s].%(ext)s").absolutePath
 
         val response = executeWithFallback(url, PROCESS_DOWNLOAD, { target, plan ->
-            downloadRequest(target, plan, template)
+            downloadRequest(target, plan, template, info.platform)
         }) { progress, etaSeconds, _ ->
             onProgress(progress, etaSeconds)
         }
@@ -274,14 +281,18 @@ class YtDlpEngine(
         url: String,
         plan: RequestPlan,
         template: String,
+        platform: String,
     ): YoutubeDLRequest = YoutubeDLRequest(url).apply {
         addOption("-o", template)
-        addOption("-f", "bv*+ba/b")
+        addOption("-f", formatSelector(platform))
         addOption("--merge-output-format", "mp4")
         addOption("--no-playlist")
         addOption("--no-mtime")
         addOption("--trim-filenames", "120")
         addOption("--newline")
+        addOption("--socket-timeout", 15)
+        addOption("--retries", 3)
+        addOption("--fragment-retries", 5)
         // Ask yt-dlp for the actual final path after merging/moving. Another
         // cloud download may finish concurrently, so directory order is unsafe.
         addOption("--print", "after_move:VDL_FILE:%(filepath)s")

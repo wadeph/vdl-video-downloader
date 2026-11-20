@@ -1,11 +1,9 @@
 package com.vdl.android.ui
 
-import android.content.res.ColorStateList
 import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -13,8 +11,6 @@ import coil.load
 import coil.request.videoFrameMillis
 import com.vdl.android.R
 import com.vdl.android.VdlApp
-import com.vdl.android.cloud.CloudSyncStatus
-import com.vdl.android.cloud.CloudTexts
 import com.vdl.android.data.LibraryEntry
 import com.vdl.android.databinding.ItemVideoBinding
 import com.vdl.android.util.formatDate
@@ -25,7 +21,6 @@ import com.vdl.android.util.formatLikeCount
 class VideoAdapter(
     private val onPlay: (LibraryEntry) -> Unit,
     private val onMore: (LibraryEntry, View) -> Unit,
-    private val onRetryUpload: (LibraryEntry) -> Unit,
 ) : ListAdapter<LibraryEntry, VideoAdapter.ViewHolder>(DiffCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -71,7 +66,6 @@ class VideoAdapter(
             } else {
                 context.getString(R.string.video_likes, likesText)
             }
-            binding.cloudOnlyBadge.visibility = if (item.cloudOnly) View.VISIBLE else View.GONE
             binding.root.contentDescription = context.getString(
                 R.string.content_video_item,
                 item.title,
@@ -83,8 +77,6 @@ class VideoAdapter(
                     } else {
                         ""
                     },
-                    CloudTexts.status(context, item),
-                    if (item.cloudOnly) context.getString(R.string.cloud_only_badge) else "",
                 ).filter { it.isNotBlank() }.joinToString("，"),
             )
 
@@ -101,7 +93,7 @@ class VideoAdapter(
             }
 
             val imageLoader = (context.applicationContext as VdlApp).imageLoader
-            val localItem = item.local?.takeIf { it.hasSource }
+            val localItem = item.local.takeIf { it.hasSource }
             if (localItem != null) {
                 val cacheKey = "${localItem.storageKey}:${item.timestamp}"
                 binding.thumbnail.load(
@@ -125,8 +117,6 @@ class VideoAdapter(
                 binding.thumbnail.setImageResource(R.drawable.bg_video_placeholder)
             }
 
-            renderSyncStatus(item)
-
             binding.moreButton.contentDescription = context.getString(
                 R.string.video_more,
                 item.title,
@@ -134,45 +124,6 @@ class VideoAdapter(
             binding.moreButton.setOnClickListener { onMore(item, binding.moreButton) }
 
             binding.root.setOnClickListener { onPlay(item) }
-        }
-
-        private fun renderSyncStatus(item: LibraryEntry) {
-            val context = binding.root.context
-            val status = binding.syncStatus
-            status.visibility = View.VISIBLE
-            status.text = CloudTexts.status(context, item)
-
-            val background = when (item.syncStatus) {
-                CloudSyncStatus.SYNCED ->
-                    ContextCompat.getColor(context, R.color.vdl_success)
-                CloudSyncStatus.FAILED ->
-                    ContextCompat.getColor(context, R.color.vdl_error)
-                CloudSyncStatus.UPLOADING,
-                CloudSyncStatus.QUEUED,
-                -> ContextCompat.getColor(context, R.color.vdl_primary)
-                CloudSyncStatus.LOCAL_ONLY ->
-                    ContextCompat.getColor(context, R.color.vdl_on_surface_variant)
-            }
-            status.setTextColor(background)
-            status.backgroundTintList = ColorStateList.valueOf(background.withAlpha(0x1F))
-
-            val retry = item.syncStatus == CloudSyncStatus.FAILED &&
-                !item.uploadError.isNullOrBlank()
-            status.isClickable = retry
-            status.isFocusable = retry
-            status.contentDescription = if (retry) {
-                context.getString(
-                    R.string.cloud_status_failed_with_message,
-                    item.uploadError,
-                )
-            } else {
-                status.text
-            }
-            status.setOnClickListener(if (retry) {
-                View.OnClickListener { onRetryUpload(item) }
-            } else {
-                null
-            })
         }
     }
 
@@ -184,6 +135,3 @@ class VideoAdapter(
             oldItem == newItem
     }
 }
-
-private fun Int.withAlpha(alpha: Int): Int =
-    (this and 0x00FFFFFF) or ((alpha.coerceIn(0, 255) shl 24))

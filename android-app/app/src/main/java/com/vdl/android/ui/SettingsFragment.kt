@@ -1,4 +1,4 @@
-package com.vdl.android
+package com.vdl.android.ui
 
 import android.app.AlertDialog
 import android.content.Intent
@@ -6,36 +6,40 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
+import com.vdl.android.AccountActivity
+import com.vdl.android.CookieLoginActivity
+import com.vdl.android.R
 import com.vdl.android.auth.AuthRepository
 import com.vdl.android.data.CookieStore
 import com.vdl.android.data.CookieText
-import com.vdl.android.databinding.ActivitySettingsBinding
+import com.vdl.android.databinding.FragmentSettingsBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** 账号管理页：Cookie 属于高级设置，不占用下载主流程。 */
-class SettingsActivity : AppCompatActivity() {
+/** “我的”Tab：账号、视频平台登录（Cookie）、语言与版本信息。 */
+class SettingsFragment : Fragment() {
 
-    private lateinit var binding: ActivitySettingsBinding
-    private val cookieStore by lazy { CookieStore(this) }
-    private val authRepository by lazy { AuthRepository.get(this) }
+    private var _binding: FragmentSettingsBinding? = null
+    private val binding get() = _binding!!
+
+    private val cookieStore by lazy { CookieStore(requireContext()) }
+    private val authRepository by lazy { AuthRepository.get(requireContext()) }
 
     private val openCookieFile = registerForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -46,27 +50,27 @@ class SettingsActivity : AppCompatActivity() {
     private val cookieLoginLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
-        if (result.resultCode == RESULT_OK) {
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
             result.data?.getStringExtra(CookieLoginActivity.EXTRA_COOKIE_TEXT)
                 ?.takeIf { it.isNotBlank() }
                 ?.let(::saveCookies)
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        binding = ActivitySettingsBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
-        }
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View {
+        _binding = FragmentSettingsBinding.inflate(inflater, container, false)
+        return binding.root
+    }
 
-        binding.backButton.setOnClickListener { finish() }
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
         binding.accountCard.setOnClickListener {
-            startActivity(Intent(this, AccountActivity::class.java))
+            startActivity(Intent(requireContext(), AccountActivity::class.java))
         }
         binding.languageCard.setOnClickListener { showLanguageDialog() }
         binding.loginButton.setOnClickListener {
@@ -83,13 +87,21 @@ class SettingsActivity : AppCompatActivity() {
 
         binding.versionText.text = getString(R.string.about_version, versionName())
         refreshStatus()
+        refreshAccountSummary()
         refreshLanguageSummary()
     }
 
     override fun onResume() {
         super.onResume()
+        if (_binding == null) return
         refreshAccountSummary()
         refreshLanguageSummary()
+        refreshStatus()
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
     }
 
     private fun showLanguageDialog() {
@@ -98,7 +110,7 @@ class SettingsActivity : AppCompatActivity() {
             getString(R.string.language_english),
             getString(R.string.language_chinese),
         )
-        MaterialAlertDialogBuilder(this)
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.language_dialog_title)
             .setSingleChoiceItems(labels, currentLanguageIndex()) { dialog, which ->
                 dialog.dismiss()
@@ -161,7 +173,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun launchCookieLogin(platform: String) {
         cookieLoginLauncher.launch(
-            Intent(this, CookieLoginActivity::class.java)
+            Intent(requireContext(), CookieLoginActivity::class.java)
                 .putExtra(CookieLoginActivity.EXTRA_PLATFORM, platform),
         )
     }
@@ -171,7 +183,7 @@ class SettingsActivity : AppCompatActivity() {
      * YouTube 因 Google 禁止嵌入式登录，只能通过这里写入。
      */
     private fun showPasteCookieDialog() {
-        val input = EditText(this).apply {
+        val input = EditText(requireContext()).apply {
             hint = getString(R.string.paste_cookie_hint)
             minLines = 5
             maxLines = 10
@@ -180,7 +192,7 @@ class SettingsActivity : AppCompatActivity() {
             setTextColor(ContextCompat.getColor(context, R.color.vdl_on_surface))
             setHintTextColor(ContextCompat.getColor(context, R.color.vdl_on_surface_variant))
         }
-        val container = FrameLayout(this).apply {
+        val container = FrameLayout(requireContext()).apply {
             val horizontal = (24 * resources.displayMetrics.density).toInt()
             setPadding(horizontal, 8, horizontal, 0)
             addView(
@@ -191,7 +203,7 @@ class SettingsActivity : AppCompatActivity() {
                 ),
             )
         }
-        MaterialAlertDialogBuilder(this)
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.paste_cookie_title)
             .setMessage(R.string.paste_cookie_message)
             .setView(container)
@@ -237,7 +249,7 @@ class SettingsActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val text = withContext(Dispatchers.IO) {
                 runCatching {
-                    contentResolver.openInputStream(uri)
+                    requireContext().contentResolver.openInputStream(uri)
                         ?.bufferedReader()
                         ?.use { it.readText() }
                 }.getOrNull()
@@ -290,7 +302,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun confirmRemoveCookies() {
-        val dialog = MaterialAlertDialogBuilder(this)
+        val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.remove_cookie_title)
             .setMessage(R.string.remove_cookie_message)
             .setNegativeButton(R.string.cancel, null)
@@ -307,17 +319,19 @@ class SettingsActivity : AppCompatActivity() {
 
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setTextColor(ContextCompat.getColor(this, R.color.vdl_error))
+                .setTextColor(ContextCompat.getColor(requireContext(), R.color.vdl_error))
         }
         dialog.show()
     }
 
     private fun refreshStatus() {
+        if (_binding == null) return
         lifecycleScope.launch {
             val connected = withContext(Dispatchers.IO) {
                 val file = cookieStore.cookieFile
                 if (file.isFile) CookieText.connectedPlatforms(file.readText()) else emptySet()
             }
+            if (_binding == null) return@launch
             renderStatus(connected)
         }
     }
@@ -336,7 +350,7 @@ class SettingsActivity : AppCompatActivity() {
         view.setText(if (connected) R.string.account_connected else R.string.account_not_connected)
         view.setTextColor(
             ContextCompat.getColor(
-                this,
+                requireContext(),
                 if (connected) R.color.vdl_primary else R.color.vdl_on_surface_variant,
             ),
         )
@@ -344,7 +358,9 @@ class SettingsActivity : AppCompatActivity() {
 
     @Suppress("DEPRECATION")
     private fun versionName(): String = runCatching {
-        packageManager.getPackageInfo(packageName, 0).versionName
+        requireContext().packageManager
+            .getPackageInfo(requireContext().packageName, 0)
+            .versionName
     }.getOrNull().orEmpty()
 
     private companion object {
