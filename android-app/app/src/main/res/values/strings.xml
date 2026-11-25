@@ -102,7 +102,6 @@
     <string name="downloading_button">下载中…</string>
     <string name="inspecting_button">获取信息…</string>
     <string name="video_untitled">未命名视频</string>
-    <string name="account_entry">登录与账号</string>
     <string name="back">返回</string>
 
     <string name="status_preparing_title">正在获取视频信息…</string>

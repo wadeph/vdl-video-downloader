@@ -5,36 +5,6 @@
     android:layout_height="match_parent"
     android:background="@color/vdl_background">
 
-    <androidx.constraintlayout.widget.Guideline
-        android:id="@+id/header_guideline"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        app:layout_constraintGuide_percent="0.08" />
-
-    <LinearLayout
-        android:id="@+id/header"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:minHeight="44dp"
-        android:orientation="horizontal"
-        android:paddingStart="20dp"
-        android:paddingEnd="20dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@id/header_guideline">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/app_name"
-            android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-            android:textColor="@color/vdl_on_surface"
-            android:textStyle="bold" />
-    </LinearLayout>
-
     <androidx.core.widget.NestedScrollView
         android:id="@+id/download_scroll"
         android:layout_width="0dp"
@@ -45,7 +15,7 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/header">
+        app:layout_constraintTop_toTopOf="parent">
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -151,18 +121,6 @@
                         app:iconGravity="textStart"
                         app:iconPadding="8dp"
                         app:iconTint="@color/vdl_on_primary" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/account_button"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal"
-                        android:layout_marginTop="2dp"
-                        android:minHeight="40dp"
-                        android:minWidth="0dp"
-                        android:text="@string/account_entry"
-                        android:textSize="13sp" />
 
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/status_card"

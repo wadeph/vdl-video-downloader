@@ -35,7 +35,6 @@ class DownloadFragment : Fragment() {
     private val viewModel: DownloadViewModel by activityViewModels()
 
     private var loadedThumbnailUrl: String? = null
-    private var pendingSharedLink: String? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -51,18 +50,9 @@ class DownloadFragment : Fragment() {
         setupInput()
         setupActions()
         observeState()
-        consumePendingSharedLink()
     }
 
-    /** 由分享确认页传入的链接：预填到输入框，并直接开始下载。 */
-    fun queueSharedLink(url: String) {
-        pendingSharedLink = url
-        if (_binding != null) consumePendingSharedLink()
-    }
-
-    private fun consumePendingSharedLink() {
-        val url = pendingSharedLink ?: return
-        pendingSharedLink = null
+    private fun consumeSharedLink(url: String) {
         binding.linkEdit.setText(url)
         binding.linkEdit.setSelection(url.length)
 
@@ -107,9 +97,6 @@ class DownloadFragment : Fragment() {
         binding.viewLibraryButton.setOnClickListener {
             (requireActivity() as MainActivity).openLibraryTab()
         }
-        binding.accountButton.setOnClickListener {
-            (requireActivity() as MainActivity).openMyTab()
-        }
         binding.openAccountButton.setOnClickListener {
             (requireActivity() as MainActivity).openMyTab()
         }
@@ -148,7 +135,16 @@ class DownloadFragment : Fragment() {
     private fun observeState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.state.collect { render(it) }
+                launch {
+                    viewModel.state.collect { render(it) }
+                }
+                launch {
+                    viewModel.pendingSharedLink.collect { url ->
+                        if (url == null) return@collect
+                        viewModel.consumeSharedLink()
+                        consumeSharedLink(url)
+                    }
+                }
             }
         }
     }

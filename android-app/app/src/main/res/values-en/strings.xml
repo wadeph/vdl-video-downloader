@@ -102,7 +102,6 @@
     <string name="downloading_button">Downloading…</string>
     <string name="inspecting_button">Fetching info…</string>
     <string name="video_untitled">Untitled video</string>
-    <string name="account_entry">Platform sign-in</string>
     <string name="back">Back</string>
 
     <string name="status_preparing_title">Fetching video info…</string>

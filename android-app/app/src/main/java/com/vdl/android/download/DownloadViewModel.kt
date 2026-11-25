@@ -42,6 +42,10 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
+    /** 分享确认页传来的链接；由 DownloadFragment 消费，避免依赖页面是否已创建。 */
+    private val _pendingSharedLink = MutableStateFlow<String?>(null)
+    val pendingSharedLink: StateFlow<String?> = _pendingSharedLink.asStateFlow()
+
     init {
         refreshVideos()
         viewModelScope.launch {
@@ -73,6 +77,14 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun startDownload(rawInput: String) = downloadController.start(rawInput)
+
+    fun queueSharedLink(url: String) {
+        _pendingSharedLink.value = url
+    }
+
+    fun consumeSharedLink() {
+        _pendingSharedLink.value = null
+    }
 
     fun retry() = downloadController.retry()
 
