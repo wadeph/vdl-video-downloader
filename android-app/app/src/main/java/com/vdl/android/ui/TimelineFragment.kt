@@ -73,6 +73,9 @@ class TimelineFragment : Fragment() {
         binding.timelineList.adapter = mineAdapter
         binding.timelineList.itemAnimator = null
 
+        // 左右滑动按页面位置切换；具体方向见 handleSwipe()。
+        binding.root.onHorizontalSwipe = ::handleSwipe
+
         binding.modeGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
             if (!isChecked) return@addOnButtonCheckedListener
             mode = if (checkedId == R.id.chip_following) Mode.FOLLOWING else Mode.MINE
@@ -111,9 +114,28 @@ class TimelineFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        binding.root.onHorizontalSwipe = null
         binding.timelineList.adapter = null
         _binding = null
         super.onDestroyView()
+    }
+
+    /**
+     * 标准翻页方向（向左滑进入右侧页面，向右滑返回左侧页面）：
+     * 「关注动态」向左滑进入「我的下载」，向右滑无响应；
+     * 「我的下载」向左滑切到「下载」Tab，向右滑返回「关注动态」。
+     */
+    private fun handleSwipe(rightward: Boolean) {
+        when {
+            mode == Mode.MINE && rightward ->
+                binding.modeGroup.check(R.id.chip_following)
+
+            mode == Mode.MINE ->
+                (requireActivity() as MainActivity).openDownloadTab()
+
+            !rightward ->
+                binding.modeGroup.check(R.id.chip_mine)
+        }
     }
 
     private fun observeData() {

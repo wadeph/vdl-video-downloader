@@ -42,6 +42,7 @@ class MainActivity : AppCompatActivity() {
         override fun onPageSelected(position: Int) {
             val tabId = TAB_IDS[position.coerceIn(TAB_IDS.indices)]
             currentTabId = tabId
+            syncPagerInput()
             if (binding.bottomNav.selectedItemId != tabId) {
                 binding.bottomNav.selectedItemId = tabId
             }
@@ -139,9 +140,18 @@ class MainActivity : AppCompatActivity() {
         if (binding.pager.currentItem != index) {
             binding.pager.setCurrentItem(index, smooth)
         }
+        syncPagerInput()
         if (binding.bottomNav.selectedItemId != itemId) {
             binding.bottomNav.selectedItemId = itemId
         }
+    }
+
+    /**
+     * 时间轴页内部自己处理左右滑动（在「关注动态」与「我的下载」之间切换），
+     * 因此停在该页时关闭外层翻页手势，避免滑动被外层抢先拦截。
+     */
+    private fun syncPagerInput() {
+        binding.pager.isUserInputEnabled = currentTabId != R.id.nav_timeline
     }
 
     fun openLibraryTab() {
