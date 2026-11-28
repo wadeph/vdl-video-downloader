@@ -11,6 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
@@ -59,7 +60,14 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(bars.left, bars.top, bars.right, 0)
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+
+            // 键盘弹出时不移动底部 Tab 栏：窗口不随键盘缩放，Tab 栏留在原位
+            // （该区域被键盘覆盖），用根布局的底部内边距把页面内容抬到键盘上方。
+            val keyboardVisible = ime.bottom > 0
+            binding.bottomNav.isVisible = !keyboardVisible
+            binding.navDivider.isVisible = !keyboardVisible
+            view.setPadding(bars.left, bars.top, bars.right, ime.bottom)
             insets
         }
 

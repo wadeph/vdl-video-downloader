@@ -37,14 +37,16 @@ MP4，不再走逐片 HLS；网络失败时依次尝试 IPv4 与匿名请求，�
 2.2.1–2.2.3 为时间轴加入子页滑动并确定手势方向：在「关注动态」上向左滑进入「我的下载」，
 向右滑无响应；在「我的下载」上向左滑直接回到「下载」Tab，向右滑返回「关注动态」；
 停在时间轴时外层 Tab 翻页手势自动关闭，避免抢走子页滑动。
+2.2.4 修复输入链接时底部 Tab 栏随键盘上移的问题：MainActivity 改为 `adjustNothing`，
+键盘弹出时隐藏 Tab 栏并用根布局底部内边距把页面内容抬到键盘上方。
 以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
 
 ## 安装包
 
 | 文件 | 适用设备 | 大小 |
 | --- | --- | --- |
-| [`VDL-2.2.3-arm64.apk`](../VDL-2.2.3-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 63 MB |
-| [`VDL-2.2.3.apk`](../VDL-2.2.3.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
+| [`VDL-2.2.4-arm64.apk`](../VDL-2.2.4-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 63 MB |
+| [`VDL-2.2.4.apk`](../VDL-2.2.4.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
 
 系统要求：Android 8.0（API 26）及以上。
 
@@ -58,8 +60,8 @@ APK 为 debug 签名，可直接侧载安装：
 
 SHA-256：
 
-- arm64：`F6194EFD1F2A0B6F25DE511B9E0FCED00766B27565BC1BE57FB990C2AC754DA5`
-- 通用：`4FC56841806E768719663492E1B5CD7A6FAB851F2DA8CE1F3C5392A480F0CE82`
+- arm64：`AF7AEDD9D21B7EA76F578A801E316A4409C5DA3FC18420FD5740630DDDD7A99F`
+- 通用：`7C0B1B535F19EB85E296E15287D896751EDC741C71066968B8A18E7E6FDF5201`
 
 > 这两个安装包**已内置 Firebase 配置**（项目 `vdl-download`）：注册/登录后即可设置账号名、
 > 关注他人并查看关注动态。若要在自己的 Firebase 项目中使用，按下方 Lite 步骤配置后重新构建。
@@ -373,7 +375,7 @@ cd android-app
   关键词/平台/日期筛选、Cookie 格式校验与平台状态识别、账号名校验、时间轴分组、
   下载失败分类与重试策略、X 格式选择、邮箱/密码校验、认证错误码映射等。
 - `:app:compileDebugKotlin`、`:app:assembleDebug` 与 `:app:testDebugUnitTest` 均通过；
-  `aapt2 dump badging` 确认两个安装包为 `versionCode 34 / versionName 2.2.3`，
+  `aapt2 dump badging` 确认两个安装包为 `versionCode 35 / versionName 2.2.4`，
   arm64 包仅含 `arm64-v8a`，通用包含三种 ABI。
 - X 下载修复已用同版本 yt-dlp（2026.10.26）在桌面复验：同一链接的
   `b[ext=mp4]/b/bv*+ba` 选中 `http-2176`（1080×608，含 H.264 视频与 AAC 音轨），
@@ -397,6 +399,10 @@ cd android-app
   向左滑进入我的下载、向右滑无响应；我的下载页向左滑调用 `openDownloadTab()` 回到下载 Tab、
   向右滑返回关注动态。停在时间轴时关闭外层 `ViewPager2` 的用户输入（子页仍可正常滚动），
   避免手势被外层抢先拦截。已通过编译、单元测试与双包构建，真机手感尚未验证。
+- 2.2.4 的键盘适配：`MainActivity` 从 `adjustResize` 改为 `adjustNothing`，避免窗口整体
+  随键盘缩小；键盘可见时隐藏底部 Tab 栏与分隔线，并把 `ime.bottom` 作为根布局底部内边距，
+  让下载页内容抬到键盘上方。已通过编译、单元测试与双包构建，键盘弹出/收起时的实际
+  布局表现尚未在真机上验证。
 - 未配置 Firebase 的安装包会显示“Firebase 尚未配置”，下载与本机视频库保持可用。
 - 关注动态为拉模式：关注 N 人时首屏发出 N 次 posts 查询（单次 20 条，并发 10），
   适合个人/小规模使用；大规模关注时首屏会变慢。
