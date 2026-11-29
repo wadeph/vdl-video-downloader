@@ -7,8 +7,13 @@ import com.vdl.android.R
 import com.vdl.android.cloud.CloudException
 import com.vdl.android.cloud.CloudTexts
 import com.vdl.android.cloud.SocialRepository
+import com.vdl.android.data.BatchPreview
 import com.vdl.android.data.LibraryEntry
+import com.vdl.android.data.LinkParser
+import com.vdl.android.data.ParsedLink
 import com.vdl.android.data.VideoRepository
+import com.vdl.android.data.buildBatchPreview
+import com.vdl.android.data.parseBatch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +36,9 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     /** 下载状态由应用级控制器持有，Activity 退出/重建不会清除。 */
     val state: StateFlow<DownloadUiState> = downloadController.state
+
+    /** 队列（不含正在下载的项）。 */
+    val queue: StateFlow<DownloadQueueUiState> = downloadController.queueUi
 
     private val _localVideos = MutableStateFlow<List<LibraryEntry>>(emptyList())
     private val _refreshing = MutableStateFlow(false)
@@ -77,6 +85,22 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun startDownload(rawInput: String) = downloadController.start(rawInput)
+
+    /** 解析批量输入并剔除队列中已有的链接，用于加入队列前的预览。 */
+    fun previewBatch(rawInput: String): BatchPreview =
+        buildBatchPreview(LinkParser.parseBatch(rawInput), downloadController.queuedKeys())
+
+    fun enqueueBatch(links: List<ParsedLink>) = downloadController.enqueueBatch(links)
+
+    fun enqueueSharedBatch(links: List<ParsedLink>) {
+        downloadController.enqueueBatch(links)
+    }
+
+    fun removeQueued(id: String) = downloadController.removeQueued(id)
+
+    fun retryQueued(id: String) = downloadController.retryFailed(id)
+
+    fun resumeQueue() = downloadController.resumeQueue()
 
     fun queueSharedLink(url: String) {
         _pendingSharedLink.value = url

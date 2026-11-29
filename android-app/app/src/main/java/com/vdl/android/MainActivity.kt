@@ -18,6 +18,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
 import com.vdl.android.databinding.ActivityMainBinding
+import com.vdl.android.data.LinkParser
+import com.vdl.android.data.LinkResult
 import com.vdl.android.download.DownloadViewModel
 import com.vdl.android.ui.DownloadFragment
 import com.vdl.android.ui.LibraryFragment
@@ -129,6 +131,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleSharedLink(activityIntent: Intent?) {
+        val sharedLinks = activityIntent?.getStringArrayListExtra(EXTRA_SHARED_LINKS)
+        if (!sharedLinks.isNullOrEmpty()) {
+            activityIntent.removeExtra(EXTRA_SHARED_LINKS)
+            val links = sharedLinks.mapNotNull {
+                (LinkParser.parse(it) as? LinkResult.Valid)?.link
+            }
+            if (links.isNotEmpty()) {
+                downloadViewModel.enqueueSharedBatch(links)
+                openDownloadTab()
+            }
+            return
+        }
+
         val url = activityIntent?.getStringExtra(EXTRA_SHARED_LINK)
             ?.takeIf { it.isNotBlank() }
             ?: return
@@ -189,6 +204,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_SHARED_LINK = "shared_link"
+        const val EXTRA_SHARED_LINKS = "shared_links"
 
         private const val KEY_CURRENT_TAB = "current_tab_id"
     }

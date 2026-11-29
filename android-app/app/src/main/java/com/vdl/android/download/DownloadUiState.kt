@@ -25,14 +25,6 @@ sealed interface DownloadUiState {
 
     data object Cancelled : DownloadUiState
 
-    /**
-     * 应用进程在下载途中被系统回收；URL 与进度已保存，可继续重试。
-     */
-    data class Interrupted(
-        val title: String = "",
-        val progress: Float = 0f,
-    ) : DownloadUiState
-
     data class Error(
         val message: String,
         val needsLogin: Boolean = false,
