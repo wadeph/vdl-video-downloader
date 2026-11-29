@@ -177,6 +177,15 @@
     <string name="filter_specific_date_active">%1$d/%2$d</string>
     <string name="filter_reset">Reset</string>
     <string name="filter_done">Done</string>
+    <string name="filter_show">Show</string>
+    <string name="filter_all_videos">All videos</string>
+    <string name="filter_favorites">Favorites</string>
+    <string name="favorite">Favorite</string>
+    <string name="unfavorite">Remove favorite</string>
+    <string name="sort">Sort</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_title">By title</string>
     <string name="platform_youtube">YouTube</string>
     <string name="platform_instagram">Instagram</string>
     <string name="platform_x">X</string>

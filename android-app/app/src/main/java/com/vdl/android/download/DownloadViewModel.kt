@@ -7,6 +7,7 @@ import com.vdl.android.R
 import com.vdl.android.cloud.CloudException
 import com.vdl.android.cloud.CloudTexts
 import com.vdl.android.cloud.SocialRepository
+import com.vdl.android.data.FavoritesStore
 import com.vdl.android.data.LibraryEntry
 import com.vdl.android.data.VideoRepository
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +29,10 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
     private val repository = VideoRepository(application)
     private val socialRepository = SocialRepository.get(application)
     private val downloadController = DownloadController.get(application)
+    private val favoritesStore = FavoritesStore(application)
+
+    private val _favoriteKeys = MutableStateFlow(favoritesStore.readAll())
+    val favoriteKeys: StateFlow<Set<String>> = _favoriteKeys.asStateFlow()
 
     /** 下载状态由应用级控制器持有，Activity 退出/重建不会清除。 */
     val state: StateFlow<DownloadUiState> = downloadController.state
@@ -116,12 +121,20 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             val deleted = withContext(Dispatchers.IO) { repository.deleteVideo(entry.local) }
             if (deleted) {
+                // 视频删除后收藏不再有意义，立即从收藏集合中清除。
+                _favoriteKeys.value = favoritesStore.remove(entry.key)
                 refreshVideos()
                 emitMessage(R.string.video_deleted)
             } else {
                 emitMessage(R.string.video_delete_failed)
             }
         }
+    }
+
+    /** 收藏/取消收藏，按视频库的稳定标识保存；不需要 VDL 账号。 */
+    fun toggleFavorite(entry: LibraryEntry) {
+        val favorite = entry.key !in _favoriteKeys.value
+        _favoriteKeys.value = favoritesStore.setFavorite(entry.key, favorite)
     }
 
     private fun emitMessage(resId: Int) {

@@ -40,6 +40,8 @@ object VideoFilter {
         specificDate: LocalDate? = null,
         query: String = "",
         platform: String? = null,
+        favoritesOnly: Boolean = false,
+        favoriteKeys: Set<String> = emptySet(),
         now: LocalDate = LocalDate.now(),
         zone: ZoneId = ZoneId.systemDefault(),
     ): List<LibraryEntry> {
@@ -47,7 +49,8 @@ object VideoFilter {
         return videos.filter { video ->
             matchesQuery(video.title, video.creator, keyword) &&
                 matchesPlatform(video.platform, platform) &&
-                matchesDate(video.timestamp, filter, specificDate, now, zone)
+                matchesDate(video.timestamp, filter, specificDate, now, zone) &&
+                (!favoritesOnly || video.key in favoriteKeys)
         }
     }
 
