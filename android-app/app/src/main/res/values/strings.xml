@@ -177,6 +177,15 @@
     <string name="filter_specific_date_active">%1$d月%2$d日</string>
     <string name="filter_reset">重置</string>
     <string name="filter_done">完成</string>
+    <string name="filter_show">显示</string>
+    <string name="filter_all_videos">全部视频</string>
+    <string name="filter_favorites">收藏</string>
+    <string name="favorite">收藏</string>
+    <string name="unfavorite">取消收藏</string>
+    <string name="sort">排序</string>
+    <string name="sort_newest">最新下载</string>
+    <string name="sort_oldest">最早下载</string>
+    <string name="sort_title">按标题</string>
     <string name="platform_youtube">YouTube</string>
     <string name="platform_instagram">Instagram</string>
     <string name="platform_x">X</string>
