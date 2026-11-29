@@ -17,11 +17,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import coil.load
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.vdl.android.MainActivity
 import com.vdl.android.R
 import com.vdl.android.VdlApp
+import com.vdl.android.data.BatchPreview
 import com.vdl.android.databinding.FragmentDownloadBinding
+import com.vdl.android.download.DownloadQueueUiState
 import com.vdl.android.download.DownloadUiState
 import com.vdl.android.download.DownloadViewModel
 import com.vdl.android.util.formatEta
@@ -33,6 +36,8 @@ class DownloadFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: DownloadViewModel by activityViewModels()
+
+    private lateinit var queueAdapter: QueueAdapter
 
     private var loadedThumbnailUrl: String? = null
 
@@ -47,25 +52,28 @@ class DownloadFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        queueAdapter = QueueAdapter(
+            onRemove = viewModel::removeQueued,
+            onRetry = viewModel::retryQueued,
+        )
+        binding.queueList.adapter = queueAdapter
+        binding.queueList.itemAnimator = null
+        binding.resumeButton.setOnClickListener { viewModel.resumeQueue() }
+
         setupInput()
         setupActions()
         observeState()
     }
 
     private fun consumeSharedLink(url: String) {
-        binding.linkEdit.setText(url)
-        binding.linkEdit.setSelection(url.length)
-
         val busy = viewModel.state.value.let {
             it is DownloadUiState.Preparing || it is DownloadUiState.Downloading
         }
-        if (busy) {
-            Snackbar.make(
-                binding.root,
-                R.string.download_in_progress,
-                Snackbar.LENGTH_SHORT,
-            ).show()
-            return
+        if (!busy) {
+            binding.linkEdit.setText(url)
+            binding.linkEdit.setSelection(url.length)
+        } else {
+            Snackbar.make(binding.root, R.string.queue_added_message, Snackbar.LENGTH_SHORT).show()
         }
         viewModel.startDownload(url)
     }
@@ -102,10 +110,70 @@ class DownloadFragment : Fragment() {
         }
     }
 
+    /**
+     * 单链接保持原来的快速路径；多链接先展示预览，确认后整批加入队列。
+     * 预览会标注重复与不支持的链接，但不会丢弃有效链接。
+     */
     private fun submit() {
         val input = binding.linkEdit.text?.toString().orEmpty()
-        hideKeyboard()
-        viewModel.startDownload(input)
+        if (input.isBlank()) {
+            hideKeyboard()
+            viewModel.startDownload(input)
+            return
+        }
+
+        val preview = viewModel.previewBatch(input)
+        when {
+            preview.links.size == 1 && preview.duplicates == 0 && preview.unsupported == 0 -> {
+                hideKeyboard()
+                binding.linkEdit.setText("")
+                viewModel.startDownload(input)
+            }
+
+            preview.links.isEmpty() -> {
+                hideKeyboard()
+                showBatchMessage(preview)
+            }
+
+            else -> {
+                hideKeyboard()
+                showBatchPreviewDialog(preview)
+            }
+        }
+    }
+
+    private fun showBatchMessage(preview: BatchPreview) {
+        val message = when {
+            preview.errors.isNotEmpty() ->
+                LinkTexts.error(requireContext(), preview.errors.first())
+
+            preview.duplicates > 0 -> getString(R.string.queue_duplicate_message)
+            else -> getString(R.string.link_error_empty_input)
+        }
+        Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG).show()
+    }
+
+    private fun showBatchPreviewDialog(preview: BatchPreview) {
+        val links = preview.links.joinToString("\n") { link ->
+            "• ${LinkTexts.kind(requireContext(), link.kind)} · ${link.url}"
+        }
+        val counts = getString(
+            R.string.queue_batch_preview_counts,
+            preview.links.size,
+            preview.duplicates,
+            preview.unsupported,
+        )
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.queue_batch_preview_title)
+            .setMessage("$links\n\n$counts")
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(getString(R.string.queue_add_action, preview.links.size)) { _, _ ->
+                binding.linkEdit.setText("")
+                viewModel.enqueueBatch(preview.links)
+                Snackbar.make(binding.root, R.string.queue_added_message, Snackbar.LENGTH_SHORT)
+                    .show()
+            }
+            .show()
     }
 
     private fun pasteFromClipboard() {
@@ -139,6 +207,9 @@ class DownloadFragment : Fragment() {
                     viewModel.state.collect { render(it) }
                 }
                 launch {
+                    viewModel.queue.collect { renderQueue(it) }
+                }
+                launch {
                     viewModel.pendingSharedLink.collect { url ->
                         if (url == null) return@collect
                         viewModel.consumeSharedLink()
@@ -149,18 +220,28 @@ class DownloadFragment : Fragment() {
         }
     }
 
+    private fun renderQueue(queue: DownloadQueueUiState) {
+        queueAdapter.submitList(queue.items)
+        binding.queueSection.isVisible = queue.items.isNotEmpty()
+        binding.resumeCard.isVisible = queue.resumeRequired
+        if (queue.resumeRequired) {
+            binding.resumeDetail.text = getString(
+                R.string.queue_resume_detail,
+                queue.unfinishedCount,
+            )
+        }
+        binding.queueTitle.text = getString(R.string.queue_section_title, queue.items.size)
+    }
+
     private fun render(state: DownloadUiState) {
         val busy = state is DownloadUiState.Preparing || state is DownloadUiState.Downloading
 
-        binding.linkInput.isEnabled = !busy
-        binding.pasteButton.isEnabled = !busy
-        binding.downloadButton.isEnabled = !busy
+        // 下载期间仍可继续粘贴并加入队列，因此输入区保持可用。
+        binding.linkInput.isEnabled = true
+        binding.pasteButton.isEnabled = true
+        binding.downloadButton.isEnabled = true
         binding.downloadButton.setText(
-            when (state) {
-                DownloadUiState.Preparing -> R.string.inspecting_button
-                is DownloadUiState.Downloading -> R.string.downloading_button
-                else -> R.string.start_download
-            },
+            if (busy) R.string.download_add_to_queue else R.string.start_download,
         )
 
         binding.statusCard.isVisible = state !is DownloadUiState.Idle
@@ -249,7 +330,6 @@ class DownloadFragment : Fragment() {
 
                 binding.statusDetail.text = state.video.title
                 binding.statusDetail.isVisible = state.video.title.isNotBlank()
-                binding.linkEdit.setText("")
                 binding.viewLibraryButton.setText(
                     if (state.alreadyExisted) {
                         R.string.view_saved_video
@@ -260,24 +340,11 @@ class DownloadFragment : Fragment() {
                 binding.viewLibraryButton.isVisible = true
             }
 
-            is DownloadUiState.Interrupted -> {
-                loadedThumbnailUrl = null
-                binding.statusIcon.setImageResource(R.drawable.ic_error)
-                binding.statusIcon.setColorFilter(neutral)
-                binding.statusTitle.setText(R.string.status_interrupted_title)
-                binding.statusSubtitle.text = state.title
-                binding.statusSubtitle.isVisible = state.title.isNotBlank()
-                binding.statusDetail.setText(R.string.status_interrupted_detail)
-                binding.statusDetail.isVisible = true
-                binding.retryButton.isVisible = true
-            }
-
             DownloadUiState.Cancelled -> {
                 loadedThumbnailUrl = null
                 binding.statusIcon.setImageResource(R.drawable.ic_error)
                 binding.statusIcon.setColorFilter(neutral)
                 binding.statusTitle.setText(R.string.status_cancelled_title)
-                binding.retryButton.isVisible = true
             }
 
             is DownloadUiState.Error -> {
@@ -306,6 +373,7 @@ class DownloadFragment : Fragment() {
 
     override fun onDestroyView() {
         loadedThumbnailUrl = null
+        binding.queueList.adapter = null
         super.onDestroyView()
         _binding = null
     }

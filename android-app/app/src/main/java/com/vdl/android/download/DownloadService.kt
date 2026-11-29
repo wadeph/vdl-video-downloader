@@ -44,20 +44,26 @@ class DownloadService : Service() {
         ensureChannel()
 
         val controller = DownloadController.get(this)
-        enterForeground(controller.state.value)
+        if (controller.running.value) {
+            enterForeground(controller.state.value)
+        }
 
+        // 串行队列仍在推进时保持前台；队列清空后才结束服务。
+        scope.launch {
+            controller.running.collect { running ->
+                if (!running) {
+                    stopSelfSafely()
+                    return@collect
+                }
+                enterForeground(controller.state.value)
+                updateNotification(controller.state.value)
+            }
+        }
         scope.launch {
             controller.state.collect { state ->
-                when (state) {
-                    is DownloadUiState.Preparing,
-                    is DownloadUiState.Downloading,
-                    -> {
-                        enterForeground(state)
-                        updateNotification(state)
-                    }
-
-                    else -> stopSelfSafely()
-                }
+                if (!controller.running.value) return@collect
+                enterForeground(state)
+                updateNotification(state)
             }
         }
     }

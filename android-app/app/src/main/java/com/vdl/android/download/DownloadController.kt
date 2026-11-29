@@ -9,6 +9,7 @@ import com.vdl.android.data.CookieStore
 import com.vdl.android.data.LibraryEntry
 import com.vdl.android.data.LinkParser
 import com.vdl.android.data.LinkResult
+import com.vdl.android.data.ParsedLink
 import com.vdl.android.data.VideoRepository
 import com.vdl.android.ui.LinkTexts
 import kotlinx.coroutines.CancellationException
@@ -27,11 +28,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 应用级下载会话。下载任务不再属于 Activity/ViewModel，切换后台、Activity
+ * 应用级下载队列。下载任务不再属于 Activity/ViewModel，切换后台、Activity
  * 被销毁或重新创建都不会取消；前台服务负责让进程在下载期间保持存活。
  *
- * 如果进程仍被系统回收，[DownloadSessionStore] 中的会话会在下次启动时恢复为
- * [DownloadUiState.Interrupted]，用户可继续重试（yt-dlp 会复用已有临时文件）。
+ * 队列按添加顺序串行执行，同一时间只有一项在下载。队列与下载会话都持久化到应用
+ * 私有目录；进程被系统回收后，下次启动会恢复未完成项并等待用户点击“继续队列”。
  */
 class DownloadController private constructor(context: Context) {
 
@@ -39,133 +40,213 @@ class DownloadController private constructor(context: Context) {
     private val repository = VideoRepository(appContext)
     private val engine = YtDlpEngine(appContext, repository, CookieStore(appContext))
     private val socialRepository = SocialRepository.get(appContext)
-    private val sessionStore = DownloadSessionStore(appContext)
-    private val sessionPersistence = DownloadSessionPersistence(sessionStore)
+    private val queueStore = DownloadQueueStore(appContext)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val _state = MutableStateFlow<DownloadUiState>(DownloadUiState.Idle)
     val state: StateFlow<DownloadUiState> = _state.asStateFlow()
 
+    private val _queueUi = MutableStateFlow(DownloadQueueUiState())
+    val queueUi: StateFlow<DownloadQueueUiState> = _queueUi.asStateFlow()
+
+    /** 串行队列是否仍在推进；前台服务据此保持/结束。 */
+    private val _running = MutableStateFlow(false)
+    val running: StateFlow<Boolean> = _running.asStateFlow()
+
     private val _completed = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val completed: SharedFlow<Unit> = _completed.asSharedFlow()
 
-    private sealed interface PersistOp {
-        data class Save(val attempt: DownloadAttempt, val session: DownloadSession) : PersistOp
-        data class Clear(val attempt: DownloadAttempt?) : PersistOp
-    }
-
-    private val persistOps = Channel<PersistOp>(Channel.UNLIMITED)
+    private val queue = DownloadQueue(queueStore.load())
+    private val queueWrites = Channel<List<QueuedDownload>>(Channel.CONFLATED)
 
     private var job: Job? = null
 
     @Volatile
     private var activeAttempt: DownloadAttempt? = null
 
-    private var lastUrl: String? = null
+    private var activeItemId: String? = null
+    private var resumeRequired = false
+    private var pumping = false
+    private var lastFailedId: String? = null
 
     init {
-        sessionStore.load()?.let { saved ->
-            lastUrl = saved.url
-            _state.value = DownloadUiState.Interrupted(
-                title = saved.title,
-                progress = saved.progress,
-            )
+        resumeRequired = queue.restoreAfterProcessDeath()
+        publishQueue()
+        if (queue.snapshot().isNotEmpty()) {
+            persistQueue()
         }
         scope.launch(Dispatchers.IO) {
-            for (operation in persistOps) {
-                runCatching {
-                    when (operation) {
-                        is PersistOp.Save -> sessionPersistence.save(operation.attempt, operation.session)
-                        is PersistOp.Clear -> sessionPersistence.clear(operation.attempt)
-                    }
-                }.onFailure {
-                    Log.w(TAG, "could not persist download session", it)
-                }
+            for (snapshot in queueWrites) {
+                runCatching { queueStore.save(snapshot) }
+                    .onFailure { Log.w(TAG, "could not persist download queue", it) }
             }
         }
     }
 
+    /** 单链接快速路径：空闲时立即开始，忙碌时按顺序加入队列。 */
     fun start(rawInput: String) {
-        if (job?.isCompleted == false) return
         when (val result = LinkParser.parse(rawInput)) {
             is LinkResult.Invalid -> {
-                if (_state.value is DownloadUiState.Interrupted) {
-                    enqueueClear()
-                }
                 _state.value = DownloadUiState.Error(
                     LinkTexts.error(appContext, result.error),
                 )
             }
 
-            is LinkResult.Valid -> startUrl(result.link.url)
+            is LinkResult.Valid -> enqueue(listOf(result.link), autoShare = true)
         }
     }
 
-    fun retry() {
-        lastUrl?.let(::startUrl)
+    /** 批量入队：不自动分享到关注者，下载完成后仍可从视频库手动分享。 */
+    fun enqueueBatch(links: List<ParsedLink>) {
+        enqueue(links, autoShare = false)
     }
 
-    /** 用户取消当前下载；已中断但未重试的持久化会话也会被清除。 */
-    fun cancel() {
-        val attempt = activeAttempt
-        if (job?.isActive != true || attempt == null) {
-            if (_state.value is DownloadUiState.Interrupted) {
-                enqueueClear()
-                _state.value = DownloadUiState.Cancelled
-            }
+    fun queuedKeys(): Set<String> = queue.existingKeys()
+
+    fun removeQueued(id: String) {
+        if (!queue.remove(id)) return
+        if (lastFailedId == id) lastFailedId = null
+        // 队列已没有未完成项时解除“暂停”，否则之后新增的链接永远不会启动。
+        if (resumeRequired && !queue.hasUnfinished()) resumeRequired = false
+        persistQueue()
+        publishQueue()
+    }
+
+    fun retryFailed(id: String) {
+        if (!queue.retry(id)) return
+        if (lastFailedId == id) lastFailedId = null
+        persistQueue()
+        publishQueue()
+        pump()
+    }
+
+    /** 状态卡上的“重试”只针对最近一次失败的项。 */
+    fun retry() {
+        lastFailedId?.let(::retryFailed)
+    }
+
+    /** 进程恢复后由用户确认：把中断项重新放回等待队列并继续。 */
+    fun resumeQueue() {
+        if (_running.value) return
+        if (!queue.hasUnfinished()) {
+            resumeRequired = false
+            publishQueue()
             return
         }
-        attempt.cancel()
-        activeAttempt = null
-        engine.cancel()
-        job?.cancel()
-        enqueueClear(attempt)
-        _state.value = DownloadUiState.Cancelled
-        DownloadService.stop(appContext)
+        queue.resumeInterrupted()
+        resumeRequired = false
+        persistQueue()
+        publishQueue()
+        pump()
     }
 
-    private fun startUrl(url: String) {
-        if (job?.isCompleted == false) return
+    /** 取消当前项并继续下一项；被取消的项不会保留在队列中。 */
+    fun cancel() {
+        val attempt = activeAttempt ?: return
+        val itemId = activeItemId
+        attempt.cancel()
+        activeAttempt = null
+        activeItemId = null
+        engine.cancel()
+        job?.cancel()
+        if (itemId != null && queue.remove(itemId)) {
+            persistQueue()
+            publishQueue()
+        }
+        lastFailedId = null
+        _state.value = DownloadUiState.Cancelled
+    }
 
-        lastUrl = url
+    private fun enqueue(links: List<ParsedLink>, autoShare: Boolean) {
+        val added = queue.add(links, autoShare, System.currentTimeMillis())
+        if (added == 0) return
+        persistQueue()
+        publishQueue()
+        pump()
+    }
+
+    /** 取下一个等待项；中断恢复的项先查本机视频库，已存在则直接跳过。 */
+    private fun pump() {
+        if (resumeRequired || pumping || job != null) return
+        pumping = true
+        scope.launch {
+            var continuePumping = false
+            try {
+                val next = queue.firstPending()
+                if (next == null) {
+                    _running.value = false
+                    return@launch
+                }
+                val alreadyDownloaded = next.checkLibraryBeforeStart &&
+                    runCatching { alreadyInLibrary(next) }.getOrDefault(false)
+                if (alreadyDownloaded) {
+                    queue.remove(next.id)
+                    persistQueue()
+                    publishQueue()
+                    continuePumping = true
+                } else if (job == null) {
+                    startItem(next)
+                }            } finally {
+                pumping = false
+                if (continuePumping) pump()
+            }
+        }
+    }
+
+    private suspend fun alreadyInLibrary(item: QueuedDownload): Boolean =
+        withContext(Dispatchers.IO) {
+            repository.findByRemoteId(item.videoId, item.platform)
+        } != null
+
+    private fun startItem(item: QueuedDownload) {
+        queue.markActive(item.id)
+        persistQueue()
+        publishQueue()
+        _running.value = true
+
         val attempt = DownloadAttempt()
         activeAttempt = attempt
+        activeItemId = item.id
         _state.value = DownloadUiState.Preparing
-
-        // 必须在启动服务/下载前落盘，进程随后被回收时才能恢复中断状态。
-        runCatching { sessionPersistence.begin(attempt, DownloadSession(url)) }
-            .onFailure { Log.w(TAG, "could not save pending download", it) }
 
         runCatching { DownloadService.start(appContext) }
             .onFailure { Log.w(TAG, "could not start download service", it) }
 
         val newJob = scope.launch {
-            runDownload(url, attempt)
+            runDownload(item, attempt)
         }
         job = newJob
         newJob.invokeOnCompletion {
-            // 旧任务不能清除新任务的引用。
-            if (job === newJob) job = null
-            if (activeAttempt === attempt) activeAttempt = null
+            scope.launch {
+                // 旧任务不能清除新任务的引用。
+                if (job === newJob) job = null
+                if (activeAttempt === attempt) activeAttempt = null
+                if (activeItemId == item.id) activeItemId = null
+                // 前一项确认停止后再开始下一项。
+                pump()
+            }
         }
     }
 
     private suspend fun runDownload(
-        url: String,
+        item: QueuedDownload,
         attempt: DownloadAttempt,
     ) {
         var lastProgressAt = 0L
-        var lastSavedAt = 0L
         try {
-            val info = engine.fetchInfo(url)
+            val info = engine.fetchInfo(item.url)
             attempt.ensureLive()
+            if (queue.updateTitle(item.id, info.title)) {
+                persistQueue()
+                publishQueue()
+            }
 
             val existing = withContext(Dispatchers.IO) {
                 repository.findByRemoteId(info.id, info.platform)
             }
             attempt.ensureLive()
             if (existing != null) {
-                succeed(attempt, DownloadUiState.Success(existing, alreadyExisted = true))
+                succeed(item, attempt, DownloadUiState.Success(existing, alreadyExisted = true))
                 return
             }
 
@@ -179,10 +260,8 @@ class DownloadController private constructor(context: Context) {
                 durationSeconds = info.durationSeconds,
             )
             attempt.publishIfLive(initial)
-            persist(attempt, DownloadSession(url, info.title, 0f))
-            attempt.ensureLive()
 
-            val outcome = engine.download(url, info) { progress, etaSeconds ->
+            val outcome = engine.download(item.url, info) { progress, etaSeconds ->
                 if (!attempt.isLive(activeAttempt)) return@download
                 if (progress < 0f) return@download
                 val now = SystemClock.elapsedRealtime()
@@ -195,15 +274,12 @@ class DownloadController private constructor(context: Context) {
                             etaSeconds = etaSeconds,
                         ),
                     )
-                    if (now - lastSavedAt >= 1_000L || normalized >= 100f) {
-                        lastSavedAt = now
-                        persist(attempt, DownloadSession(url, info.title, normalized))
-                    }
                 }
             }
             attempt.ensureLive()
 
             succeed(
+                item,
                 attempt,
                 DownloadUiState.Success(
                     outcome.video,
@@ -211,8 +287,8 @@ class DownloadController private constructor(context: Context) {
                 ),
             )
 
-            // 新下载完成且用户开启自动分享时，发布到关注者动态；失败不影响下载结果。
-            if (!outcome.alreadyExisted) {
+            // 仅单链接快速路径保留“下载完成自动分享”；批量项保持本机。
+            if (!outcome.alreadyExisted && item.autoShare) {
                 runCatching {
                     socialRepository.publishDownload(LibraryEntry(outcome.video))
                 }.onFailure {
@@ -223,6 +299,7 @@ class DownloadController private constructor(context: Context) {
             finishCancelled(attempt)
         } catch (e: DownloadException) {
             fail(
+                item,
                 attempt,
                 DownloadUiState.Error(
                     message = e.message
@@ -235,6 +312,7 @@ class DownloadController private constructor(context: Context) {
             throw e
         } catch (e: Exception) {
             fail(
+                item,
                 attempt,
                 DownloadUiState.Error(
                     appContext.getString(
@@ -247,40 +325,57 @@ class DownloadController private constructor(context: Context) {
         }
     }
 
-    private fun succeed(attempt: DownloadAttempt, state: DownloadUiState.Success) {
+    private fun succeed(
+        item: QueuedDownload,
+        attempt: DownloadAttempt,
+        state: DownloadUiState.Success,
+    ) {
         if (!attempt.isLive(activeAttempt)) return
         attempt.retire()
         activeAttempt = null
-        enqueueClear(attempt)
+        activeItemId = null
+        if (queue.remove(item.id)) {
+            persistQueue()
+            publishQueue()
+        }
         _state.value = state
-        DownloadService.stop(appContext)
         _completed.tryEmit(Unit)
     }
 
-    private fun fail(attempt: DownloadAttempt, state: DownloadUiState.Error) {
+    private fun fail(
+        item: QueuedDownload,
+        attempt: DownloadAttempt,
+        state: DownloadUiState.Error,
+    ) {
         if (!attempt.isLive(activeAttempt)) return
         attempt.retire()
         activeAttempt = null
-        enqueueClear(attempt)
+        activeItemId = null
+        if (queue.markFailed(item.id, state.message, state.needsLogin)) {
+            lastFailedId = item.id
+        }
+        persistQueue()
+        publishQueue()
         _state.value = state
-        DownloadService.stop(appContext)
     }
 
     private fun finishCancelled(attempt: DownloadAttempt) {
         if (!attempt.isLive(activeAttempt)) return
         attempt.retire()
         activeAttempt = null
-        enqueueClear(attempt)
+        activeItemId = null
         _state.value = DownloadUiState.Cancelled
-        DownloadService.stop(appContext)
     }
 
-    private fun persist(attempt: DownloadAttempt, session: DownloadSession) {
-        persistOps.trySend(PersistOp.Save(attempt, session))
+    private fun persistQueue() {
+        queueWrites.trySend(queue.snapshot())
     }
 
-    private fun enqueueClear(attempt: DownloadAttempt? = null) {
-        persistOps.trySend(PersistOp.Clear(attempt))
+    private fun publishQueue() {
+        _queueUi.value = DownloadQueueUiState(
+            items = queue.uiItems(),
+            resumeRequired = resumeRequired && queue.hasUnfinished(),
+        )
     }
 
     private fun DownloadAttempt.ensureLive() {
