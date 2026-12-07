@@ -64,6 +64,33 @@ class CookieTextTest {
     }
 
     @Test
+    fun webViewInstagramSessionRoundTripsThroughNetscape() {
+        val text = CookieText.toNetscape("csrftoken=abc; sessionid=xyz123; mid=mid")
+        assertEquals(
+            setOf(CookieText.PLATFORM_INSTAGRAM),
+            CookieText.connectedPlatforms(text),
+        )
+    }
+
+    @Test
+    fun webViewXSessionRoundTripsThroughNetscape() {
+        val text = CookieText.toNetscape("auth_token=abc; ct0=csrf", CookieText.X_DOMAINS)
+        assertEquals(setOf(CookieText.PLATFORM_X), CookieText.connectedPlatforms(text))
+    }
+
+    @Test
+    fun mergeOverridesHttpOnlyCookieWithPlainDomainCookie() {
+        val existing = "# Netscape HTTP Cookie File\n" +
+            "#HttpOnly_.x.com\tTRUE\t/\tTRUE\t1800000000\tauth_token\told\n"
+        val incoming = CookieText.toNetscape("auth_token=new; ct0=csrf", CookieText.X_DOMAINS)
+        val merged = CookieText.mergeNetscape(existing, incoming)
+
+        assertTrue(merged.contains("\tauth_token\tnew"))
+        assertFalse(merged.contains("\tauth_token\told"))
+        assertEquals(2, merged.lineSequence().count { it.contains("\tauth_token\t") })
+    }
+
+    @Test
     fun cookieHeadersMergeWithoutDuplicateNames() {
         val merged = CookieText.mergeCookieHeaders(
             listOf(

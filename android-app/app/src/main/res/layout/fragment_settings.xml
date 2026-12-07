@@ -146,10 +146,14 @@
                     android:padding="16dp">
 
                     <LinearLayout
+                        android:id="@+id/row_instagram"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:gravity="center_vertical"
-                        android:minHeight="40dp"
+                        android:minHeight="48dp"
                         android:orientation="horizontal">
 
                         <TextView
@@ -164,9 +168,17 @@
                             android:id="@+id/status_instagram"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/account_not_connected"
+                            android:text="@string/session_not_saved"
                             android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
                             android:textColor="@color/vdl_on_surface_variant" />
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginStart="8dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_chevron_right"
+                            app:tint="@color/vdl_on_surface_variant" />
                     </LinearLayout>
 
                     <View
@@ -177,10 +189,14 @@
                         android:background="@color/vdl_outline_variant" />
 
                     <LinearLayout
+                        android:id="@+id/row_youtube"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:gravity="center_vertical"
-                        android:minHeight="40dp"
+                        android:minHeight="48dp"
                         android:orientation="horizontal">
 
                         <TextView
@@ -195,9 +211,17 @@
                             android:id="@+id/status_youtube"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/account_not_connected"
+                            android:text="@string/session_not_saved"
                             android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
                             android:textColor="@color/vdl_on_surface_variant" />
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginStart="8dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_chevron_right"
+                            app:tint="@color/vdl_on_surface_variant" />
                     </LinearLayout>
 
                     <View
@@ -208,10 +232,14 @@
                         android:background="@color/vdl_outline_variant" />
 
                     <LinearLayout
+                        android:id="@+id/row_x"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:gravity="center_vertical"
-                        android:minHeight="40dp"
+                        android:minHeight="48dp"
                         android:orientation="horizontal">
 
                         <TextView
@@ -226,9 +254,17 @@
                             android:id="@+id/status_x"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/account_not_connected"
+                            android:text="@string/session_not_saved"
                             android:textAppearance="@style/TextAppearance.Material3.LabelLarge"
                             android:textColor="@color/vdl_on_surface_variant" />
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_marginStart="8dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_chevron_right"
+                            app:tint="@color/vdl_on_surface_variant" />
                     </LinearLayout>
 
                     <TextView
@@ -237,62 +273,9 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:lineSpacingExtra="2dp"
-                        android:text="@string/account_none"
+                        android:text="@string/platform_connections_hint"
                         android:textAppearance="@style/TextAppearance.Material3.BodySmall"
                         android:textColor="@color/vdl_on_surface_variant" />
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginTop="16dp"
-                        android:layout_marginBottom="4dp"
-                        android:background="@color/vdl_outline_variant" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/login_button"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="@string/account_instagram_login"
-                        app:cornerRadius="16dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/x_login_button"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/account_x_login"
-                        app:cornerRadius="16dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/paste_cookie_button"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/account_paste_cookie"
-                        app:cornerRadius="16dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/import_button"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/account_import_cookies"
-                        app:cornerRadius="16dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/remove_button"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/account_remove_cookies"
-                        android:visibility="gone"
-                        app:cornerRadius="16dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

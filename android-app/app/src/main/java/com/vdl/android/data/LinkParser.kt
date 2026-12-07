@@ -45,6 +45,14 @@ data class ParsedLink(
     val kind: LinkKind,
 )
 
+/** 平台展示名，同时用于失败恢复路由与平台会话存储。 */
+fun LinkKind.platformName(): String = when (this) {
+    LinkKind.YOUTUBE_SHORT, LinkKind.YOUTUBE_VIDEO -> CookieText.PLATFORM_YOUTUBE
+    LinkKind.INSTAGRAM_REEL, LinkKind.INSTAGRAM_POST, LinkKind.INSTAGRAM_IGTV ->
+        CookieText.PLATFORM_INSTAGRAM
+    LinkKind.X_VIDEO -> CookieText.PLATFORM_X
+}
+
 sealed interface LinkResult {
     data class Valid(val link: ParsedLink) : LinkResult
     data class Invalid(val error: LinkError) : LinkResult

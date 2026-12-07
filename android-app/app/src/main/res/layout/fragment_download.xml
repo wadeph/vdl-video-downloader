@@ -257,15 +257,16 @@
                                 android:orientation="horizontal">
 
                                 <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/open_account_button"
-                                    style="@style/Widget.Material3.Button.TextButton"
+                                    android:id="@+id/recovery_button"
+                                    style="@style/Widget.Material3.Button.TonalButton"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:minHeight="40dp"
                                     android:minWidth="0dp"
-                                    android:text="@string/open_account_settings"
+                                    android:text="@string/set_up_youtube_access"
                                     android:textSize="13sp"
-                                    android:visibility="gone" />
+                                    android:visibility="gone"
+                                    app:cornerRadius="20dp" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/retry_button"

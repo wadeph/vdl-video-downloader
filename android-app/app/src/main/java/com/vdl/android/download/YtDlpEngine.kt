@@ -25,10 +25,10 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
-class DownloadException(
+internal class DownloadException(
     message: String,
     cause: Throwable? = null,
-    val needsLogin: Boolean = false,
+    val kind: FailureKind = FailureKind.OTHER,
 ) : Exception(message, cause)
 
 class DownloadCancelledException : Exception()
@@ -368,7 +368,7 @@ class YtDlpEngine(
             FailureKind.OTHER ->
                 appContext.getString(R.string.download_error_detail, cleaned.take(240))
         }
-        return DownloadException(message, needsLogin = kind == FailureKind.LOGIN)
+        return DownloadException(message, kind = kind)
     }
 
     companion object {
