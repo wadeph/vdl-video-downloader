@@ -39,14 +39,16 @@ MP4，不再走逐片 HLS；网络失败时依次尝试 IPv4 与匿名请求，�
 停在时间轴时外层 Tab 翻页手势自动关闭，避免抢走子页滑动。
 2.2.4 修复输入链接时底部 Tab 栏随键盘上移的问题：MainActivity 改为 `adjustNothing`，
 键盘弹出时隐藏 Tab 栏并用根布局底部内边距把页面内容抬到键盘上方。
+2.3.0 为下载失败加入引导恢复：按失败类型与链接平台打开 YouTube 会话设置或 Instagram/X
+应用内登录，保存后回到原视频并提供“重试这个视频”；「我的」页可按平台添加、更新、移除会话。
 以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
 
 ## 安装包
 
 | 文件 | 适用设备 | 大小 |
 | --- | --- | --- |
-| [`VDL-2.2.4-arm64.apk`](../VDL-2.2.4-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 63 MB |
-| [`VDL-2.2.4.apk`](../VDL-2.2.4.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
+| [`VDL-2.3.0-arm64.apk`](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.3.0/VDL-2.3.0-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 63 MB |
+| [`VDL-2.3.0.apk`](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.3.0/VDL-2.3.0.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
 
 系统要求：Android 8.0（API 26）及以上。
 
@@ -371,11 +373,12 @@ cd android-app
 
 ## 验证情况
 
-- 121 项 JVM 单元测试通过（17 个测试类）：链接识别与分享文本提取、标题解析、
+- 138 项 JVM 单元测试通过（19 个测试类）：链接识别与分享文本提取、标题解析、
   关键词/平台/日期筛选、Cookie 格式校验与平台状态识别、账号名校验、时间轴分组、
-  下载失败分类与重试策略、X 格式选择、邮箱/密码校验、认证错误码映射等。
+  下载失败分类与重试策略、X 格式选择、邮箱/密码校验、认证错误码映射，以及
+  下载失败恢复路由、平台会话选择性移除、过期回调与重复重试守卫等。
 - `:app:compileDebugKotlin`、`:app:assembleDebug` 与 `:app:testDebugUnitTest` 均通过；
-  `aapt2 dump badging` 确认两个安装包为 `versionCode 35 / versionName 2.2.4`，
+  `aapt2 dump badging` 确认两个安装包为 `versionCode 36 / versionName 2.3.0`，
   arm64 包仅含 `arm64-v8a`，通用包含三种 ABI。
 - X 下载修复已用同版本 yt-dlp（2026.10.26）在桌面复验：同一链接的
   `b[ext=mp4]/b/bv*+ba` 选中 `http-2176`（1080×608，含 H.264 视频与 AAC 音轨），

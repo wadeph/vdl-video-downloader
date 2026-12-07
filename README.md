@@ -45,11 +45,14 @@ Authentication + Firestore。2.0.1 修复部分 X 视频解析成功但下载超
 2.2.1–2.2.3 为时间轴加入子页滑动并确定手势方向：在「关注动态」上向左滑进入「我的下载」，
 向右滑无响应；在「我的下载」上向左滑直接回到「下载」Tab，向右滑返回「关注动态」；
 停在时间轴时外层 Tab 不抢滑动手势。2.2.4 修复输入链接时底部 Tab 栏随键盘上移的问题：
-键盘弹出时 Tab 栏留在原位（隐藏），只把页面内容抬到键盘上方。
+键盘弹出时 Tab 栏留在原位（隐藏），只把页面内容抬到键盘上方。2.3.0 为下载失败加入引导恢复：
+根据失败类型与链接平台直接打开 YouTube 会话设置或 Instagram/X 应用内登录；保存会话后回到
+原视频并提供“重试这个视频”，期间换链接或重复点击不会下错或重复下载；「我的」页可按平台
+分别添加、更新、移除会话，移除一个平台不影响其他平台。
 以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
 
-- 推荐安装包：[VDL-2.2.4-arm64.apk](VDL-2.2.4-arm64.apk)（arm64 手机，约 63 MB）
-- 通用安装包：[VDL-2.2.4.apk](VDL-2.2.4.apk)（含 armeabi-v7a / x86_64，约 156 MB）
+- 推荐安装包：[VDL-2.3.0-arm64.apk](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.3.0/VDL-2.3.0-arm64.apk)（arm64 手机，约 63 MB）
+- 通用安装包：[VDL-2.3.0.apk](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.3.0/VDL-2.3.0.apk)（含 armeabi-v7a / x86_64，约 156 MB）
 - 需要登录或验证：Instagram / X 可在应用内登录并自动保存 Cookie；YouTube 请在设置页粘贴
   Cookie 头或 cURL（也可继续导入 cookies.txt）。
 - VDL 账号与关注动态使用 Firebase Lite：在 Firebase 控制台启用邮箱登录、创建 Firestore，

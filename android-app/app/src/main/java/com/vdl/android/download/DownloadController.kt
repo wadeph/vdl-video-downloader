@@ -6,6 +6,7 @@ import android.util.Log
 import com.vdl.android.R
 import com.vdl.android.cloud.SocialRepository
 import com.vdl.android.data.CookieStore
+import com.vdl.android.data.CookieText
 import com.vdl.android.data.LibraryEntry
 import com.vdl.android.data.LinkParser
 import com.vdl.android.data.LinkResult
@@ -103,6 +104,24 @@ class DownloadController private constructor(context: Context) {
 
     fun retry() {
         lastUrl?.let(::startUrl)
+    }
+
+    /**
+     * 用户为失败链接保存了平台会话。只标记状态，不自动开始下载：
+     * 用户仍需在失败卡片上确认“重试这个视频”，避免设置页返回时突然偷跑。
+     */
+    fun onPlatformSessionSaved(platform: String, requestUrl: String?) {
+        val state = _state.value as? DownloadUiState.Error ?: return
+        if (!RecoveryGate.canOfferRetry(state, lastUrl, platform, requestUrl)) return
+        _state.value = state.copy(retryAfterSetup = true)
+    }
+
+    /** 只重试刚补过会话的那条失败链接；期间换过链接或已在下载则忽略。 */
+    fun retryFailedVideo() {
+        val state = _state.value as? DownloadUiState.Error ?: return
+        val running = job?.isCompleted == false
+        if (!RecoveryGate.canStartRetry(state, lastUrl, running)) return
+        state.failedUrl?.let(::startUrl)
     }
 
     /** 用户取消当前下载；已中断但未重试的持久化会话也会被清除。 */
@@ -224,11 +243,10 @@ class DownloadController private constructor(context: Context) {
         } catch (e: DownloadException) {
             fail(
                 attempt,
-                DownloadUiState.Error(
-                    message = e.message
-                        ?: appContext.getString(R.string.download_failed_fallback),
-                    needsLogin = e.needsLogin,
-                    retryable = true,
+                errorState(
+                    url = url,
+                    kind = e.kind,
+                    message = e.message ?: appContext.getString(R.string.download_failed_fallback),
                 ),
             )
         } catch (e: CancellationException) {
@@ -236,16 +254,42 @@ class DownloadController private constructor(context: Context) {
         } catch (e: Exception) {
             fail(
                 attempt,
-                DownloadUiState.Error(
-                    appContext.getString(
+                errorState(
+                    url = url,
+                    kind = FailureKind.OTHER,
+                    message = appContext.getString(
                         R.string.download_error_detail,
                         e.message ?: appContext.getString(R.string.download_error_unknown),
                     ),
-                    retryable = true,
                 ),
             )
         }
     }
+
+    private fun errorState(
+        url: String,
+        kind: FailureKind,
+        message: String,
+    ): DownloadUiState.Error {
+        val platform = DownloadRecoveryRouter.platformOfLink(url)
+        return DownloadUiState.Error(
+            message = if (kind == FailureKind.LOGIN) loginMessage(platform) else message,
+            retryable = DownloadRecoveryRouter.retryable(kind),
+            platform = platform,
+            recovery = DownloadRecoveryRouter.route(kind, platform),
+            failedUrl = url,
+        )
+    }
+
+    /** 鉴权失败时给出对应平台的具体入口，而不是笼统地指向账号设置。 */
+    private fun loginMessage(platform: String?): String = appContext.getString(
+        when (platform) {
+            CookieText.PLATFORM_YOUTUBE -> R.string.download_error_login_youtube
+            CookieText.PLATFORM_INSTAGRAM -> R.string.download_error_login_instagram
+            CookieText.PLATFORM_X -> R.string.download_error_login_x
+            else -> R.string.download_error_login_required
+        },
+    )
 
     private fun succeed(attempt: DownloadAttempt, state: DownloadUiState.Success) {
         if (!attempt.isLive(activeAttempt)) return

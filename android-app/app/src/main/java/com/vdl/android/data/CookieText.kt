@@ -74,22 +74,42 @@ object CookieText {
             if (line.isBlank() || line.startsWith("#")) return@forEach
             val parts = line.split('\t')
             if (parts.size < 7) return@forEach
-            val domain = parts[0].lowercase()
+            val platform = platformOfDomain(parts[0]) ?: return@forEach
             val name = parts[5]
             val value = parts[6]
             if (value.isBlank()) return@forEach
-            when {
-                domain.contains("instagram") && name == "sessionid" ->
-                    platforms += PLATFORM_INSTAGRAM
-                (domain.contains("youtube") || domain.contains("google")) &&
-                    name in YOUTUBE_SESSION_NAMES ->
-                    platforms += PLATFORM_YOUTUBE
-                (domain.contains("x.com") || domain.contains("twitter")) &&
-                    name == "auth_token" ->
-                    platforms += PLATFORM_X
+            when (platform) {
+                PLATFORM_INSTAGRAM -> if (name == "sessionid") platforms += platform
+                PLATFORM_YOUTUBE -> if (name in YOUTUBE_SESSION_NAMES) platforms += platform
+                PLATFORM_X -> if (name == "auth_token") platforms += platform
             }
         }
         return platforms
+    }
+
+    /**
+     * 严格按域名判断 Cookie 属于哪个平台。
+     * 不能用 contains("x.com")：netflix.com 这类域名会误判。
+     */
+    fun platformOfDomain(rawDomain: String): String? {
+        val domain = rawDomain.lowercase().trim().removePrefix("#httponly_")
+        return when {
+            domainMatches(domain, "instagram.com") -> PLATFORM_INSTAGRAM
+            domainMatches(domain, "youtube.com") || domainMatches(domain, "google.com") ->
+                PLATFORM_YOUTUBE
+            domainMatches(domain, "x.com") || domainMatches(domain, "twitter.com") -> PLATFORM_X
+            else -> null
+        }
+    }
+
+    private fun domainMatches(domain: String, suffix: String): Boolean =
+        domain == suffix || domain.endsWith(".$suffix")
+
+    /** 写入会话时需要覆盖的域名。 */
+    fun domainsFor(platform: String): List<String> = when (platform) {
+        PLATFORM_X -> X_DOMAINS
+        PLATFORM_YOUTUBE -> YOUTUBE_DOMAINS
+        else -> listOf(INSTAGRAM_DOMAIN)
     }
 
     /** 把 WebView CookieManager 返回的 "a=b; c=d" 转成 Netscape 文件内容。 */
@@ -126,7 +146,8 @@ object CookieText {
                 if (line.isBlank() || line.startsWith("#")) return@forEach
                 val parts = line.split('\t')
                 if (parts.size < 7) return@forEach
-                merged["${parts[0].lowercase()}\u0000${parts[5]}"] = line
+                val domain = parts[0].lowercase().removePrefix("#httponly_")
+                merged["$domain\u0000${parts[5]}"] = line
             }
         }
         return buildString {

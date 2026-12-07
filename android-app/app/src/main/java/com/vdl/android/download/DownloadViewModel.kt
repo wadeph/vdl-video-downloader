@@ -88,6 +88,12 @@ class DownloadViewModel(application: Application) : AndroidViewModel(application
 
     fun retry() = downloadController.retry()
 
+    /** 平台会话保存成功后，允许卡片显示“重试这个视频”。 */
+    fun onPlatformSessionSaved(platform: String, requestUrl: String?) =
+        downloadController.onPlatformSessionSaved(platform, requestUrl)
+
+    fun retryFailedVideo() = downloadController.retryFailedVideo()
+
     fun cancelDownload() = downloadController.cancel()
 
     /** 手动把已下载的视频分享到关注者动态（自动分享关闭或失败后的补充入口）。 */

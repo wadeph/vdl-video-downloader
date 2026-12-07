@@ -1,13 +1,16 @@
 package com.vdl.android.ui
 
+import android.app.Activity
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -18,10 +21,16 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import coil.load
 import com.google.android.material.snackbar.Snackbar
+import com.vdl.android.CookieLoginActivity
 import com.vdl.android.MainActivity
+import com.vdl.android.PlatformSessionActivity
 import com.vdl.android.R
 import com.vdl.android.VdlApp
+import com.vdl.android.data.CookieText
+import com.vdl.android.data.PlatformSessionStore
+import com.vdl.android.data.SessionSaveResult
 import com.vdl.android.databinding.FragmentDownloadBinding
+import com.vdl.android.download.DownloadRecovery
 import com.vdl.android.download.DownloadUiState
 import com.vdl.android.download.DownloadViewModel
 import com.vdl.android.util.formatEta
@@ -33,6 +42,75 @@ class DownloadFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: DownloadViewModel by activityViewModels()
+
+    /** 从失败卡片的“设置 YouTube 访问 / 登录 Instagram / 登录 X”返回。 */
+    private val platformSessionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+        val data = result.data ?: return@registerForActivityResult
+        val platform = data.getStringExtra(PlatformSessionActivity.EXTRA_PLATFORM)
+            ?: return@registerForActivityResult
+        viewModel.onPlatformSessionSaved(
+            platform = platform,
+            requestUrl = data.getStringExtra(PlatformSessionActivity.EXTRA_REQUEST_URL),
+        )
+    }
+
+    private var pendingSignInUrl: String? = null
+
+    /** Instagram / X 从失败卡片直接进入现有应用内登录。 */
+    private val platformSignInLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
+        val text = result.data
+            ?.getStringExtra(CookieLoginActivity.EXTRA_COOKIE_TEXT)
+            .orEmpty()
+        if (text.isBlank()) return@registerForActivityResult
+
+        val detectedPlatforms = CookieText.connectedPlatforms(text)
+        val platform = if (detectedPlatforms.size == 1) {
+            detectedPlatforms.first()
+        } else {
+            CookieText.platformOf(CookieText.extractCookieHeader(text))
+        } ?: return@registerForActivityResult
+        val requestUrl = pendingSignInUrl
+        pendingSignInUrl = null
+        val store = PlatformSessionStore(requireContext())
+        lifecycleScope.launch {
+            val saveResult = store.save(text, platform)
+            when (saveResult) {
+                SessionSaveResult.Saved ->
+                    viewModel.onPlatformSessionSaved(platform, requestUrl)
+
+                is SessionSaveResult.WrongPlatform -> if (_binding != null) {
+                    Snackbar.make(
+                        binding.root,
+                        getString(
+                            R.string.session_wrong_platform_message,
+                            saveResult.detected.joinToString(" / "),
+                            platform,
+                        ),
+                        Snackbar.LENGTH_LONG,
+                    ).show()
+                }
+
+                SessionSaveResult.Invalid -> if (_binding != null) {
+                    Snackbar.make(binding.root, R.string.paste_cookie_invalid, Snackbar.LENGTH_LONG)
+                        .show()
+                }
+
+                is SessionSaveResult.Failed -> if (_binding != null) {
+                    Snackbar.make(
+                        binding.root,
+                        getString(R.string.cookie_import_failed, saveResult.message),
+                        Snackbar.LENGTH_LONG,
+                    ).show()
+                }
+            }
+        }
+    }
 
     private var loadedThumbnailUrl: String? = null
 
@@ -47,9 +125,15 @@ class DownloadFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        pendingSignInUrl = savedInstanceState?.getString(KEY_PENDING_SIGN_IN_URL)
         setupInput()
         setupActions()
         observeState()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_PENDING_SIGN_IN_URL, pendingSignInUrl)
     }
 
     private fun consumeSharedLink(url: String) {
@@ -93,13 +177,62 @@ class DownloadFragment : Fragment() {
     private fun setupActions() {
         binding.downloadButton.setOnClickListener { submit() }
         binding.cancelButton.setOnClickListener { viewModel.cancelDownload() }
-        binding.retryButton.setOnClickListener { viewModel.retry() }
+        binding.retryButton.setOnClickListener { retryCurrent() }
+        binding.recoveryButton.setOnClickListener { openPlatformSetup() }
         binding.viewLibraryButton.setOnClickListener {
             (requireActivity() as MainActivity).openLibraryTab()
         }
-        binding.openAccountButton.setOnClickListener {
-            (requireActivity() as MainActivity).openMyTab()
+    }
+
+    /** 失败后的重试：补过会话的走同一链接的受控重试，其余沿用原重试入口。 */
+    private fun retryCurrent() {
+        val state = viewModel.state.value
+        if (state is DownloadUiState.Error && state.retryAfterSetup) {
+            viewModel.retryFailedVideo()
+        } else {
+            viewModel.retry()
         }
+    }
+
+    /** 按失败分类与链接平台打开正确的设置页，不经过 VDL 账号。 */
+    private fun openPlatformSetup() {
+        val state = viewModel.state.value as? DownloadUiState.Error ?: return
+        when (state.recovery) {
+            DownloadRecovery.SETUP_YOUTUBE -> {
+                val platform = state.platform ?: return
+                platformSessionLauncher.launch(
+                    Intent(requireContext(), PlatformSessionActivity::class.java)
+                        .putExtra(PlatformSessionActivity.EXTRA_PLATFORM, platform)
+                        .putExtra(PlatformSessionActivity.EXTRA_GUIDED, true)
+                        .putExtra(PlatformSessionActivity.EXTRA_REQUEST_URL, state.failedUrl),
+                )
+            }
+
+            DownloadRecovery.SIGN_IN_INSTAGRAM ->
+                launchPlatformSignIn(CookieText.PLATFORM_INSTAGRAM, state.failedUrl)
+
+            DownloadRecovery.SIGN_IN_X ->
+                launchPlatformSignIn(CookieText.PLATFORM_X, state.failedUrl)
+
+            DownloadRecovery.OPEN_PLATFORM_SETTINGS ->
+                (requireActivity() as MainActivity).openMyTab()
+
+            else -> Unit
+        }
+    }
+
+    /** 直接打开现有 WebView 登录；成功后保存该平台会话并提示“重试这个视频”。 */
+    private fun launchPlatformSignIn(platform: String, requestUrl: String?) {
+        pendingSignInUrl = requestUrl
+        val key = if (platform == CookieText.PLATFORM_X) {
+            CookieLoginActivity.PLATFORM_X
+        } else {
+            CookieLoginActivity.PLATFORM_INSTAGRAM
+        }
+        platformSignInLauncher.launch(
+            Intent(requireContext(), CookieLoginActivity::class.java)
+                .putExtra(CookieLoginActivity.EXTRA_PLATFORM, key),
+        )
     }
 
     private fun submit() {
@@ -170,7 +303,7 @@ class DownloadFragment : Fragment() {
         binding.progressIndicator.isVisible = false
         binding.statusProgressText.isVisible = false
         binding.cancelButton.isVisible = false
-        binding.openAccountButton.isVisible = false
+        binding.recoveryButton.isVisible = false
         binding.retryButton.isVisible = false
         binding.viewLibraryButton.isVisible = false
 
@@ -283,12 +416,46 @@ class DownloadFragment : Fragment() {
             is DownloadUiState.Error -> {
                 loadedThumbnailUrl = null
                 binding.statusIcon.setImageResource(R.drawable.ic_error)
-                binding.statusIcon.setColorFilter(error)
-                binding.statusTitle.setText(R.string.status_error_title)
-                binding.statusDetail.text = state.message
+                binding.statusIcon.setColorFilter(if (state.retryAfterSetup) primary else error)
+                binding.statusTitle.setText(
+                    when {
+                        state.retryAfterSetup -> R.string.status_session_saved_title
+
+                        state.recovery == DownloadRecovery.SETUP_YOUTUBE ||
+                            state.recovery == DownloadRecovery.SIGN_IN_INSTAGRAM ||
+                            state.recovery == DownloadRecovery.SIGN_IN_X ->
+                            R.string.status_session_required_title
+
+                        state.recovery == DownloadRecovery.SOURCE_UNAVAILABLE ->
+                            R.string.status_unavailable_title
+
+                        else -> R.string.status_error_title
+                    },
+                )
+                binding.statusDetail.text = if (state.retryAfterSetup) {
+                    getString(R.string.status_session_saved_detail)
+                } else {
+                    state.message
+                }
                 binding.statusDetail.isVisible = true
-                binding.retryButton.isVisible = state.retryable
-                binding.openAccountButton.isVisible = state.needsLogin
+
+                binding.retryButton.isVisible = state.retryable || state.retryAfterSetup
+                binding.retryButton.setText(
+                    if (state.retryAfterSetup) R.string.retry_this_video else R.string.retry,
+                )
+
+                // 会话已保存时把注意力集中在“重试这个视频”，避免重复设置。
+                val recoveryLabel = if (state.retryAfterSetup) null else {
+                    when (state.recovery) {
+                        DownloadRecovery.SETUP_YOUTUBE -> R.string.set_up_youtube_access
+                        DownloadRecovery.SIGN_IN_INSTAGRAM -> R.string.sign_in_instagram
+                        DownloadRecovery.SIGN_IN_X -> R.string.sign_in_x
+                        DownloadRecovery.OPEN_PLATFORM_SETTINGS -> R.string.open_platform_settings
+                        else -> null
+                    }
+                }
+                binding.recoveryButton.isVisible = recoveryLabel != null
+                recoveryLabel?.let(binding.recoveryButton::setText)
             }
         }
     }
@@ -308,5 +475,9 @@ class DownloadFragment : Fragment() {
         loadedThumbnailUrl = null
         super.onDestroyView()
         _binding = null
+    }
+
+    private companion object {
+        const val KEY_PENDING_SIGN_IN_URL = "pending_sign_in_url"
     }
 }
