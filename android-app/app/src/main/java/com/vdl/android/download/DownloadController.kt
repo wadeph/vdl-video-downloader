@@ -273,7 +273,12 @@ class DownloadController private constructor(context: Context) {
     ): DownloadUiState.Error {
         val platform = DownloadRecoveryRouter.platformOfLink(url)
         return DownloadUiState.Error(
-            message = if (kind == FailureKind.LOGIN) loginMessage(platform) else message,
+            message = when {
+                kind == FailureKind.AUDIENCE ->
+                    appContext.getString(R.string.download_error_audience_restricted)
+                kind == FailureKind.LOGIN -> loginMessage(platform)
+                else -> message
+            },
             retryable = DownloadRecoveryRouter.retryable(kind),
             platform = platform,
             recovery = DownloadRecoveryRouter.route(kind, platform),

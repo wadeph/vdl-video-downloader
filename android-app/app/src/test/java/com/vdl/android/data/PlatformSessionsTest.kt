@@ -63,6 +63,44 @@ class PlatformSessionsTest {
     }
 
     @Test
+    fun replacingInstagramSessionDropsStaleSessionIdsButKeepsOtherCookies() {
+        val existing = netscape(
+            ".instagram.com\tTRUE\t/\tTRUE\t1800000000\tsessionid\told",
+            "www.instagram.com\tTRUE\t/\tTRUE\t1800000000\tsessionid\tstale",
+            ".instagram.com\tTRUE\t/\tTRUE\t1800000000\tcsrftoken\tkeep",
+            ".x.com\tTRUE\t/\tTRUE\t1800000000\tauth_token\tkeep-x",
+        )
+
+        val cleaned = PlatformSessions.withoutSessionCookies(
+            existing,
+            CookieText.PLATFORM_INSTAGRAM,
+        )
+        assertFalse(cleaned.contains("\tsessionid\t"))
+        assertTrue(cleaned.contains("\tcsrftoken\tkeep"))
+        assertTrue(cleaned.contains("\tauth_token\tkeep-x"))
+
+        val incoming = netscape(
+            ".instagram.com\tTRUE\t/\tTRUE\t1800000000\tsessionid\tnew",
+        )
+        val merged = CookieText.mergeNetscape(cleaned, incoming)
+        assertEquals(1, merged.lineSequence().count { it.contains("\tsessionid\t") })
+        assertTrue(merged.contains("\tsessionid\tnew"))
+    }
+
+    @Test
+    fun replacingXSessionDropsOldAuthTokens() {
+        val existing = netscape(
+            ".x.com\tTRUE\t/\tTRUE\t1800000000\tauth_token\told",
+            ".twitter.com\tTRUE\t/\tTRUE\t1800000000\tauth_token\tstale",
+            ".instagram.com\tTRUE\t/\tTRUE\t1800000000\tsessionid\tig",
+        )
+
+        val cleaned = PlatformSessions.withoutSessionCookies(existing, CookieText.PLATFORM_X)
+        assertFalse(cleaned.contains("\tauth_token\t"))
+        assertTrue(cleaned.contains("\tsessionid\tig"))
+    }
+
+    @Test
     fun filteringForOnePlatformDropsTheOthers() {
         val filtered = PlatformSessions.filterForPlatform(
             netscape(instagram, youtube, x),

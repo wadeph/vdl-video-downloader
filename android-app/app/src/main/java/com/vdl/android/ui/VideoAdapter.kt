@@ -42,14 +42,19 @@ class VideoAdapter(
 
         fun bind(item: LibraryEntry) {
             val context = binding.root.context
+            val missing = !item.offlineAvailable
             val secondary = listOf(item.creator, item.platform)
                 .filter { it.isNotBlank() && it != item.title }
                 .joinToString(" · ")
-            val meta = context.getString(
-                R.string.video_meta,
-                formatDate(item.timestamp),
-                formatFileSize(context, item.sizeBytes),
-            )
+            val meta = if (missing) {
+                context.getString(R.string.video_missing_meta)
+            } else {
+                context.getString(
+                    R.string.video_meta,
+                    formatDate(item.timestamp),
+                    formatFileSize(context, item.sizeBytes),
+                )
+            }
             val likesText = item.likeCount
                 .takeIf { it > 0L }
                 ?.let { formatLikeCount(context, it) }
@@ -80,8 +85,11 @@ class VideoAdapter(
                 ).filter { it.isNotBlank() }.joinToString("，"),
             )
 
+            binding.missingOverlay.visibility = if (missing) View.VISIBLE else View.GONE
+            binding.playBadge.visibility = if (missing) View.GONE else View.VISIBLE
+
             val duration = item.durationSeconds
-            if (duration > 0) {
+            if (!missing && duration > 0) {
                 binding.durationBadge.text = formatDuration(duration)
                 binding.durationBadge.visibility = View.VISIBLE
                 binding.durationBadge.contentDescription = context.getString(

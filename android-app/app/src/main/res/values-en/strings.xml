@@ -162,11 +162,16 @@
     <string name="session_remove_message">Only the %1$s session is removed; other platforms stay connected.</string>
     <string name="session_removed">%1$s session removed</string>
     <string name="session_privacy_note">Sessions stay in this app’s private storage. They are never uploaded to Firebase and never written to logs.</string>
+    <string name="session_paste_after_oauth">Google sign-in can’t complete in the app. Paste your X cookie string or import cookies.txt below.</string>
     <string name="account_instagram_login">Instagram in-app sign-in</string>
     <string name="account_x_login">X in-app sign-in</string>
     <string name="account_paste_cookie">Paste cookie string</string>
     <string name="cookie_login_x_title">Sign in to X</string>
-    <string name="cookie_login_x_hint">Session cookies are saved on this device after signing in. Your password is never stored.</string>
+    <string name="cookie_login_x_hint">Session cookies are saved on this device after signing in. Your password is never stored. Google / Apple sign-in can’t complete inside the app; use your X username and password, or paste cookies instead.</string>
+    <string name="x_oauth_blocked_title">Can’t complete this sign-in in the app</string>
+    <string name="x_oauth_blocked_message">Google and Apple don’t allow sign-in inside embedded browsers, which can leave a blank page. Use your X username and password, or paste cookies instead.</string>
+    <string name="x_use_password">Use password</string>
+    <string name="x_paste_cookies_instead">Paste cookies instead</string>
     <string name="paste_cookie_title">Paste a cookie or cURL</string>
     <string name="paste_cookie_message">Copy the Cookie value from your desktop browser’s request headers, or the whole “Copy as cURL” command. No file transfer needed; the content stays on this device.</string>
     <string name="paste_cookie_hint">Cookie: name=value; … or curl \'https://…\' -H \'Cookie: …\'</string>
@@ -227,6 +232,13 @@
     <string name="remove">Remove</string>
     <string name="delete_video_title">Delete video?</string>
     <string name="delete_video_message">Delete “%1$s”? The source file will also be deleted and can’t be recovered.</string>
+    <string name="missing_video_title">Video file is missing</string>
+    <string name="missing_video_message">“%1$s” was deleted outside VDL (for example, in a file manager or gallery). Download it again from the saved link, or remove this entry from the library.</string>
+    <string name="missing_video_message_no_link">“%1$s” was deleted outside VDL and no original link was saved. You can only remove this entry from the library.</string>
+    <string name="missing_download">Download</string>
+    <string name="missing_link_unavailable">No original link was saved for this video, so it can’t be downloaded again.</string>
+    <string name="missing_remove_title">Remove this entry?</string>
+    <string name="missing_remove_message">The video file is already gone. Remove “%1$s” from VDL?</string>
     <string name="video_deleted">Video deleted</string>
     <string name="video_delete_failed">Couldn’t delete. Please try again.</string>
     <string name="video_more">More actions: %1$s</string>
@@ -235,6 +247,7 @@
     <string name="share_failed">Couldn’t share: %1$s</string>
     <string name="clipboard_empty">No text in clipboard</string>
     <string name="video_meta">%1$s · %2$s</string>
+    <string name="video_missing_meta">File removed from this device</string>
     <string name="video_likes">Likes %1$s</string>
     <string name="content_video_item">%1$s, %2$s</string>
     <string name="duration_badge">Length %1$s</string>
@@ -383,6 +396,7 @@
     <string name="download_error_unknown">Unknown error</string>
     <string name="download_error_generic">Download failed. Please try again later.</string>
     <string name="download_error_login_required">This content requires sign-in or verification. Add a session for the platform, then retry this video.</string>
+    <string name="download_error_audience_restricted">This content is restricted to certain audiences (for example, age limits). Make sure VDL is signed in to an Instagram account that can view it; if it already is, remove and re-add the Instagram session and try again.</string>
     <string name="download_error_login_youtube">This YouTube video needs a session. Add YouTube access, then retry.</string>
     <string name="download_error_login_instagram">This Instagram content needs a session. Sign in to Instagram, then retry.</string>
     <string name="download_error_login_x">This X content needs a session. Sign in to X, then retry.</string>

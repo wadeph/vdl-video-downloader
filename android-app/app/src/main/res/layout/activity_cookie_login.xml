@@ -66,6 +66,16 @@
         android:layout_weight="1"
         android:background="@color/vdl_surface" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/paste_instead_button"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/vdl_surface"
+        android:minHeight="44dp"
+        android:text="@string/x_paste_cookies_instead"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/login_hint"
         android:layout_width="match_parent"

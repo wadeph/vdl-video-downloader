@@ -3,6 +3,7 @@ package com.vdl.android
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.os.Message
 import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -16,9 +17,11 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.vdl.android.data.CookieText
 import com.vdl.android.databinding.ActivityCookieLoginBinding
+import com.vdl.android.ui.OAuthLinkPolicy
 
 /**
  * 应用内平台登录页（Instagram / X）：登录成功后把 WebView Cookie 转成 Netscape 内容返回。
@@ -29,6 +32,7 @@ class CookieLoginActivity : AppCompatActivity() {
     private lateinit var binding: ActivityCookieLoginBinding
     private lateinit var platform: PlatformSpec
     private var autoSaveScheduled = false
+    private var oauthDialogShown = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +48,8 @@ class CookieLoginActivity : AppCompatActivity() {
         platform = platformFor(intent.getStringExtra(EXTRA_PLATFORM))
         binding.loginTitle.setText(platform.titleRes)
         binding.loginHint.setText(platform.hintRes)
+        binding.pasteInsteadButton.isVisible = platform.key == PLATFORM_X
+        binding.pasteInsteadButton.setOnClickListener { usePasteInstead() }
 
         binding.closeButton.setOnClickListener { finish() }
         binding.saveButton.setOnClickListener { saveCookies() }
@@ -52,14 +58,39 @@ class CookieLoginActivity : AppCompatActivity() {
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            setSupportMultipleWindows(true)
             userAgentString = USER_AGENT
         }
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
             setAcceptThirdPartyCookies(webView, true)
         }
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onCreateWindow(
+                view: WebView?,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: Message?,
+            ): Boolean {
+                // Google / Apple OAuth 会用弹窗；WebView 内无法完成，直接给出替代方案。
+                if (platform.key == PLATFORM_X) {
+                    showOAuthBlockedDialog()
+                }
+                return false
+            }
+        }
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?,
+            ): Boolean {
+                if (OAuthLinkPolicy.isBlockedInWebView(platform.key, request?.url?.toString())) {
+                    showOAuthBlockedDialog()
+                    return true
+                }
+                return false
+            }
+
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 binding.progress.isVisible = true
             }
@@ -137,6 +168,26 @@ class CookieLoginActivity : AppCompatActivity() {
         finish()
     }
 
+    /** OAuth 弹窗或跳转无法在 WebView 内完成时的明确出口。 */
+    private fun showOAuthBlockedDialog() {
+        if (oauthDialogShown || isFinishing || isDestroyed) return
+        oauthDialogShown = true
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.x_oauth_blocked_title)
+            .setMessage(R.string.x_oauth_blocked_message)
+            .setNegativeButton(R.string.x_use_password) { _, _ ->
+                binding.webView.loadUrl(platform.loginUrl)
+            }
+            .setPositiveButton(R.string.x_paste_cookies_instead) { _, _ -> usePasteInstead() }
+            .setOnDismissListener { oauthDialogShown = false }
+            .show()
+    }
+
+    private fun usePasteInstead() {
+        setResult(RESULT_CANCELED, Intent().putExtra(EXTRA_USE_PASTE, true))
+        finish()
+    }
+
     override fun onPause() {
         CookieManager.getInstance().flush()
         super.onPause()
@@ -163,6 +214,7 @@ class CookieLoginActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_COOKIE_TEXT = "cookie_text"
         const val EXTRA_PLATFORM = "platform"
+        const val EXTRA_USE_PASTE = "use_paste"
         const val PLATFORM_INSTAGRAM = "instagram"
         const val PLATFORM_X = "x"
 

@@ -358,6 +358,8 @@ class YtDlpEngine(
         val kind = DownloadFailureClassifier.classify(cleaned)
         val message = when (kind) {
             FailureKind.LOGIN -> appContext.getString(R.string.download_error_login_required)
+            FailureKind.AUDIENCE ->
+                appContext.getString(R.string.download_error_audience_restricted)
             FailureKind.REGION -> appContext.getString(R.string.download_error_region)
             FailureKind.UNAVAILABLE -> appContext.getString(R.string.download_error_unavailable)
             FailureKind.UNSUPPORTED ->

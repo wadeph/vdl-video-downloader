@@ -29,6 +29,7 @@
             app:layout_constraintTop_toTopOf="parent" />
 
         <ImageView
+            android:id="@+id/play_badge"
             android:layout_width="32dp"
             android:layout_height="32dp"
             android:alpha="0.9"
@@ -58,6 +59,18 @@
             android:visibility="gone"
             app:layout_constraintBottom_toBottomOf="@id/thumbnail"
             app:layout_constraintEnd_toEndOf="@id/thumbnail" />
+
+        <View
+            android:id="@+id/missing_overlay"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:background="@drawable/bg_missing_gradient"
+            android:importantForAccessibility="no"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="@id/thumbnail"
+            app:layout_constraintEnd_toEndOf="@id/thumbnail"
+            app:layout_constraintStart_toStartOf="@id/thumbnail"
+            app:layout_constraintTop_toTopOf="@id/thumbnail" />
 
         <LinearLayout
             android:id="@+id/info"

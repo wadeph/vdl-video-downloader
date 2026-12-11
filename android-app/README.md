@@ -41,14 +41,19 @@ MP4，不再走逐片 HLS；网络失败时依次尝试 IPv4 与匿名请求，�
 键盘弹出时隐藏 Tab 栏并用根布局底部内边距把页面内容抬到键盘上方。
 2.3.0 为下载失败加入引导恢复：按失败类型与链接平台打开 YouTube 会话设置或 Instagram/X
 应用内登录，保存后回到原视频并提供“重试这个视频”；「我的」页可按平台添加、更新、移除会话。
+2.3.1–2.3.3 改进平台会话：Instagram 的“仅特定受众可见”会识别为受众限制并引导登录，
+保存新会话时清理旧 sessionid；X 的 Google/Apple 登录会被平台拦截在 WebView 之外，
+界面会说明原因并提供“改用粘贴 Cookie”。
+2.4.0 为被文件管理器或相册删除的视频保留灰色渐变卡片：点击可选择从原链接重新下载、
+从视频库移除或取消；重新下载会跳过缺失记录并清理旧元数据。
 以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
 
 ## 安装包
 
 | 文件 | 适用设备 | 大小 |
 | --- | --- | --- |
-| [`VDL-2.3.0-arm64.apk`](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.3.0/VDL-2.3.0-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 63 MB |
-| [`VDL-2.3.0.apk`](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.3.0/VDL-2.3.0.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
+| [`VDL-2.4.0-arm64.apk`](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.4.0/VDL-2.4.0-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 63 MB |
+| [`VDL-2.4.0.apk`](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.4.0/VDL-2.4.0.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
 
 系统要求：Android 8.0（API 26）及以上。
 
@@ -373,12 +378,13 @@ cd android-app
 
 ## 验证情况
 
-- 138 项 JVM 单元测试通过（19 个测试类）：链接识别与分享文本提取、标题解析、
+- 149 项 JVM 单元测试通过（21 个测试类）：链接识别与分享文本提取、标题解析、
   关键词/平台/日期筛选、Cookie 格式校验与平台状态识别、账号名校验、时间轴分组、
   下载失败分类与重试策略、X 格式选择、邮箱/密码校验、认证错误码映射，以及
-  下载失败恢复路由、平台会话选择性移除、过期回调与重复重试守卫等。
+  下载失败恢复路由、平台会话选择性移除、过期回调与重复重试守卫、
+  缺失视频卡片恢复与去重等。
 - `:app:compileDebugKotlin`、`:app:assembleDebug` 与 `:app:testDebugUnitTest` 均通过；
-  `aapt2 dump badging` 确认两个安装包为 `versionCode 36 / versionName 2.3.0`，
+  `aapt2 dump badging` 确认两个安装包为 `versionCode 40 / versionName 2.4.0`，
   arm64 包仅含 `arm64-v8a`，通用包含三种 ABI。
 - X 下载修复已用同版本 yt-dlp（2026.10.26）在桌面复验：同一链接的
   `b[ext=mp4]/b/bv*+ba` 选中 `http-2176`（1080×608，含 H.264 视频与 AAC 音轨），

@@ -34,7 +34,7 @@ internal object DownloadRecoveryRouter {
 
     /** 失败类型 + 失败链接的平台 -> 界面主操作。 */
     fun route(kind: FailureKind, platform: String?): DownloadRecovery = when (kind) {
-        FailureKind.LOGIN -> when (platform) {
+        FailureKind.LOGIN, FailureKind.AUDIENCE -> when (platform) {
             CookieText.PLATFORM_YOUTUBE -> DownloadRecovery.SETUP_YOUTUBE
             CookieText.PLATFORM_INSTAGRAM -> DownloadRecovery.SIGN_IN_INSTAGRAM
             CookieText.PLATFORM_X -> DownloadRecovery.SIGN_IN_X
@@ -46,9 +46,11 @@ internal object DownloadRecoveryRouter {
         else -> DownloadRecovery.NONE
     }
 
-    /** 鉴权失败要先补会话，源不可用则不应鼓励重试。 */
+    /** 鉴权/受众限制要先补会话，源不可用则不应鼓励重试。 */
     fun retryable(kind: FailureKind): Boolean =
-        kind != FailureKind.LOGIN && kind != FailureKind.UNAVAILABLE
+        kind != FailureKind.LOGIN &&
+            kind != FailureKind.AUDIENCE &&
+            kind != FailureKind.UNAVAILABLE
 
     /** 从失败链接本身识别平台，不依赖 yt-dlp 是否已经返回元数据。 */
     fun platformOfLink(url: String?): String? = when (val result = LinkParser.parse(url.orEmpty())) {
