@@ -49,6 +49,10 @@ class PlatformSessionActivity : AppCompatActivity() {
     private val loginLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
+        if (result.data?.getBooleanExtra(CookieLoginActivity.EXTRA_USE_PASTE, false) == true) {
+            focusPaste()
+            return@registerForActivityResult
+        }
         if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
         val text = result.data
             ?.getStringExtra(CookieLoginActivity.EXTRA_COOKIE_TEXT)
@@ -90,6 +94,9 @@ class PlatformSessionActivity : AppCompatActivity() {
         binding.sessionImport.setOnClickListener { importCookies.launch(arrayOf("*/*")) }
         binding.sessionRemove.setOnClickListener { confirmRemove() }
         refreshStatus()
+        if (intent.getBooleanExtra(EXTRA_FOCUS_PASTE, false)) {
+            binding.root.post { focusPaste() }
+        }
     }
 
     override fun onResume() {
@@ -107,6 +114,12 @@ class PlatformSessionActivity : AppCompatActivity() {
             Intent(this, CookieLoginActivity::class.java)
                 .putExtra(CookieLoginActivity.EXTRA_PLATFORM, key),
         )
+    }
+
+    /** Google / Apple 登录在 WebView 内不可用时，把用户带回粘贴入口。 */
+    private fun focusPaste() {
+        binding.sessionPasteEdit.requestFocus()
+        snackbar(R.string.session_paste_after_oauth)
     }
 
     private fun savePasted() {
@@ -266,6 +279,7 @@ class PlatformSessionActivity : AppCompatActivity() {
         const val EXTRA_PLATFORM = "platform"
         const val EXTRA_GUIDED = "guided"
         const val EXTRA_REQUEST_URL = "request_url"
+        const val EXTRA_FOCUS_PASTE = "focus_paste"
 
         private const val MAX_COOKIE_CHARS = 512 * 1024
 

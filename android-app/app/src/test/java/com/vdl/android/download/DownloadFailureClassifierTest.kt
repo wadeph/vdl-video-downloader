@@ -43,6 +43,19 @@ class DownloadFailureClassifierTest {
     }
 
     @Test
+    fun instagramAudienceRestrictionIsClassifiedAsAudience() {
+        val raw = "ERROR: [Instagram] DgqD3EZP_eO: This content isn't available to everyone: " +
+            "It can't be seen by certain audiences."
+        assertEquals(FailureKind.AUDIENCE, DownloadFailureClassifier.classify(raw))
+        assertNull(
+            DownloadFailureClassifier.nextPlan(
+                RequestPlan(useCookies = true, forceIpv4 = false),
+                raw,
+            ),
+        )
+    }
+
+    @Test
     fun rateLimitTakesPrecedence() {
         assertEquals(
             FailureKind.RATE_LIMIT,

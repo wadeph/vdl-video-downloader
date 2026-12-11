@@ -28,7 +28,9 @@ import com.vdl.android.data.DateFilter
 import com.vdl.android.data.LibraryEntry
 import com.vdl.android.data.VideoFilter
 import com.vdl.android.databinding.DialogFilterBinding
+import com.vdl.android.databinding.DialogMissingVideoBinding
 import com.vdl.android.databinding.FragmentLibraryBinding
+import com.vdl.android.download.DownloadUiState
 import com.vdl.android.download.DownloadViewModel
 import com.vdl.android.util.ShareUtils
 import com.vdl.android.util.formatFileSize
@@ -100,6 +102,12 @@ class LibraryFragment : Fragment() {
         updateFilterButton()
         observeData()
         applyFilter()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 文件可能已在文件管理器/相册中被删除，重新扫描以显示灰色缺失卡片。
+        viewModel.refreshVideos()
     }
 
     private fun setupSearch() {
@@ -305,16 +313,62 @@ class LibraryFragment : Fragment() {
     }
 
     private fun playVideo(item: LibraryEntry) {
-        val local = item.local.takeIf { it.hasSource }
-        if (local == null) {
-            Snackbar.make(binding.root, R.string.no_player, Snackbar.LENGTH_SHORT).show()
+        if (!item.offlineAvailable) {
+            showMissingVideoDialog(item)
             return
         }
         runCatching {
-            ShareUtils.play(requireContext(), local)
+            ShareUtils.play(requireContext(), item.local)
         }.onFailure {
             Snackbar.make(binding.root, R.string.no_player, Snackbar.LENGTH_SHORT).show()
         }
+    }
+
+    /**
+     * 文件被文件管理器/相册删除后的卡片操作：
+     * 下载（原链接仍存在时）、删除该记录、取消。
+     */
+    private fun showMissingVideoDialog(item: LibraryEntry) {
+        val hasLink = !item.webpageUrl.isNullOrBlank()
+        val content = DialogMissingVideoBinding.inflate(layoutInflater)
+        content.missingMessage.text = if (hasLink) {
+            getString(R.string.missing_video_message, item.title)
+        } else {
+            getString(R.string.missing_video_message_no_link, item.title)
+        }
+        content.missingDownload.isEnabled = hasLink
+
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setView(content.root)
+            .create()
+
+        content.missingDownload.setOnClickListener {
+            dialog.dismiss()
+            redownload(item)
+        }
+        content.missingDelete.setOnClickListener {
+            dialog.dismiss()
+            viewModel.deleteLocalCopy(item)
+        }
+        content.missingCancel.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
+    private fun redownload(item: LibraryEntry) {
+        val url = item.webpageUrl
+        if (url.isNullOrBlank()) {
+            Snackbar.make(binding.root, R.string.missing_link_unavailable, Snackbar.LENGTH_SHORT)
+                .show()
+            return
+        }
+        val state = viewModel.state.value
+        if (state is DownloadUiState.Preparing || state is DownloadUiState.Downloading) {
+            Snackbar.make(binding.root, R.string.download_in_progress, Snackbar.LENGTH_SHORT)
+                .show()
+            return
+        }
+        viewModel.startDownload(url)
+        (requireActivity() as MainActivity).openDownloadTab()
     }
 
     private fun shareVideo(item: LibraryEntry) {
@@ -349,7 +403,7 @@ class LibraryFragment : Fragment() {
         popup.menu.findItem(R.id.action_share_followers).isVisible = signedIn && local != null
         popup.menu.findItem(R.id.action_open_original).isVisible =
             !item.webpageUrl.isNullOrBlank()
-        popup.menu.findItem(R.id.action_delete).isVisible = local != null
+        popup.menu.findItem(R.id.action_delete).isVisible = true
 
         popup.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
@@ -376,9 +430,18 @@ class LibraryFragment : Fragment() {
     }
 
     private fun confirmDeleteLocal(item: LibraryEntry) {
+        val missing = !item.offlineAvailable
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.delete_video_title)
-            .setMessage(getString(R.string.delete_video_message, item.title))
+            .setTitle(
+                if (missing) R.string.missing_remove_title else R.string.delete_video_title,
+            )
+            .setMessage(
+                if (missing) {
+                    getString(R.string.missing_remove_message, item.title)
+                } else {
+                    getString(R.string.delete_video_message, item.title)
+                },
+            )
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.delete) { _, _ ->
                 viewModel.deleteLocalCopy(item)

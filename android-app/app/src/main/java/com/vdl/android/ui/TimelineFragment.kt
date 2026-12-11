@@ -113,6 +113,12 @@ class TimelineFragment : Fragment() {
         render()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 外部删除的视频不应继续出现在时间轴中。
+        viewModel.refreshVideos()
+    }
+
     override fun onDestroyView() {
         binding.root.onHorizontalSwipe = null
         binding.timelineList.adapter = null
@@ -142,7 +148,8 @@ class TimelineFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.entries.collect { entries ->
-                    mineDays = TimelineGrouping.group(entries)
+                    // 时间轴只展示可播放/可分享的本机视频；缺失条目在视频库中处理。
+                    mineDays = TimelineGrouping.group(entries.filter { it.offlineAvailable })
                     if (mode == Mode.MINE) render()
                 }
             }

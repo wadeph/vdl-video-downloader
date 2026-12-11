@@ -63,6 +63,18 @@ class DownloadFragment : Fragment() {
     private val platformSignInLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
+        if (result.data?.getBooleanExtra(CookieLoginActivity.EXTRA_USE_PASTE, false) == true) {
+            val requestUrl = pendingSignInUrl
+            pendingSignInUrl = null
+            platformSessionLauncher.launch(
+                Intent(requireContext(), PlatformSessionActivity::class.java)
+                    .putExtra(PlatformSessionActivity.EXTRA_PLATFORM, CookieText.PLATFORM_X)
+                    .putExtra(PlatformSessionActivity.EXTRA_GUIDED, true)
+                    .putExtra(PlatformSessionActivity.EXTRA_REQUEST_URL, requestUrl)
+                    .putExtra(PlatformSessionActivity.EXTRA_FOCUS_PASTE, true),
+            )
+            return@registerForActivityResult
+        }
         if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
         val text = result.data
             ?.getStringExtra(CookieLoginActivity.EXTRA_COOKIE_TEXT)

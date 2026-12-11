@@ -29,8 +29,9 @@ data class VideoItem(
     /** 文件名（媒体库条目与旧文件统一使用）。 */
     val name: String get() = displayName.ifBlank { file?.name.orEmpty() }
 
-    /** 上传任务与卡片合并使用的稳定标识。 */
-    val storageKey: String get() = uri ?: file?.absolutePath.orEmpty()
+    /** 上传任务与卡片合并使用的稳定标识；文件被外部删除后仍保持稳定。 */
+    val storageKey: String
+        get() = uri ?: file?.absolutePath ?: "missing:${displayName.ifBlank { name }}"
 
     /** 有可读取的来源（媒体库条目或仍存在的文件）。 */
     val hasSource: Boolean get() = uri != null || file?.isFile == true

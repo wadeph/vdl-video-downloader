@@ -44,6 +44,15 @@ class DownloadRecoveryTest {
     }
 
     @Test
+    fun audienceRestrictionRoutesToInstagramSignInWithoutGenericRetry() {
+        assertEquals(
+            DownloadRecovery.SIGN_IN_INSTAGRAM,
+            DownloadRecoveryRouter.route(FailureKind.AUDIENCE, "Instagram"),
+        )
+        assertFalse(DownloadRecoveryRouter.retryable(FailureKind.AUDIENCE))
+    }
+
+    @Test
     fun onlyRecoverableFailuresShowRetry() {
         assertFalse(DownloadRecoveryRouter.retryable(FailureKind.LOGIN))
         assertFalse(DownloadRecoveryRouter.retryable(FailureKind.UNAVAILABLE))

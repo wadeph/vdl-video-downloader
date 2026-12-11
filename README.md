@@ -48,11 +48,15 @@ Authentication + Firestore。2.0.1 修复部分 X 视频解析成功但下载超
 键盘弹出时 Tab 栏留在原位（隐藏），只把页面内容抬到键盘上方。2.3.0 为下载失败加入引导恢复：
 根据失败类型与链接平台直接打开 YouTube 会话设置或 Instagram/X 应用内登录；保存会话后回到
 原视频并提供“重试这个视频”，期间换链接或重复点击不会下错或重复下载；「我的」页可按平台
-分别添加、更新、移除会话，移除一个平台不影响其他平台。
+分别添加、更新、移除会话，移除一个平台不影响其他平台。2.3.1–2.3.3 改进平台会话：
+Instagram 的“仅特定受众可见”会识别为受众限制并引导登录，保存新会话时清理旧 sessionid；
+X 的 Google/Apple 登录会被平台拦截在 WebView 之外，界面会说明原因并提供“改用粘贴 Cookie”。
+2.4.0 为被文件管理器或相册删除的视频保留灰色渐变卡片：点击可选择从原链接重新下载、
+从视频库移除或取消；重新下载会跳过缺失记录并清理旧元数据。
 以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
 
-- 推荐安装包：[VDL-2.3.0-arm64.apk](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.3.0/VDL-2.3.0-arm64.apk)（arm64 手机，约 63 MB）
-- 通用安装包：[VDL-2.3.0.apk](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.3.0/VDL-2.3.0.apk)（含 armeabi-v7a / x86_64，约 156 MB）
+- 推荐安装包：[VDL-2.4.0-arm64.apk](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.4.0/VDL-2.4.0-arm64.apk)（arm64 手机，约 63 MB）
+- 通用安装包：[VDL-2.4.0.apk](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.4.0/VDL-2.4.0.apk)（含 armeabi-v7a / x86_64，约 156 MB）
 - 需要登录或验证：Instagram / X 可在应用内登录并自动保存 Cookie；YouTube 请在设置页粘贴
   Cookie 头或 cURL（也可继续导入 cookies.txt）。
 - VDL 账号与关注动态使用 Firebase Lite：在 Firebase 控制台启用邮箱登录、创建 Firestore，

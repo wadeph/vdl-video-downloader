@@ -5,6 +5,8 @@ import java.util.Locale
 /** yt-dlp 失败的语义分类：决定提示文案，以及是否值得换一种请求方式重试。 */
 internal enum class FailureKind {
     LOGIN,
+    /** 内容仅对特定受众开放（年龄限制等），登录能看到它的账号后可重试。 */
+    AUDIENCE,
     REGION,
     UNAVAILABLE,
     UNSUPPORTED,
@@ -43,6 +45,7 @@ internal object DownloadFailureClassifier {
         val text = message(raw).lowercase(Locale.ROOT)
         if (text.isBlank()) return FailureKind.OTHER
         return when {
+            AUDIENCE_HINTS.any { it in text } -> FailureKind.AUDIENCE
             LOGIN_HINTS.any { it in text } -> FailureKind.LOGIN
             REGION_HINTS.any { it in text } -> FailureKind.REGION
             UNAVAILABLE_HINTS.any { it in text } -> FailureKind.UNAVAILABLE
@@ -75,11 +78,14 @@ internal object DownloadFailureClassifier {
             else -> null
         }
 
+    private val AUDIENCE_HINTS = listOf(
+        "available to everyone", "certain audiences", "audience restriction",
+    )
     private val LOGIN_HINTS = listOf(
         "sign in", "log in", "login", "cookies", "not a bot", "confirm you",
         "authenticate", "authentication", "private account", "age-restricted",
         "http error 401", "http error 403", "unauthorized", "forbidden",
-        "login required",
+        "login required", "restricted video", "only available for registered users",
     )
     private val REGION_HINTS = listOf(
         "not available in your country", "geo-restricted", "not available in your region",

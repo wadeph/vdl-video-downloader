@@ -25,17 +25,24 @@ class VideoRepository(context: Context) {
 
     fun listVideos(): List<VideoItem> {
         val metadata = metadataStore.readAll()
-        return buildList {
+        val present = buildList {
             if (MediaLibrary.isSupported()) {
                 addAll(MediaLibrary.query(appContext).map { toItem(it, metadata[it.displayName]) })
             }
             addAll(legacyItems(metadata))
-        }.sortedWith(compareByDescending<VideoItem> { it.timestamp }.thenBy { it.title })
+        }
+        // 文件被文件管理器/相册删除后，元数据仍在：保留卡片并标记为不可用。
+        val missing = MissingVideoIndex.from(metadataStore.readAll(), present)
+        return (present + missing).sortedWith(
+            compareByDescending<VideoItem> { it.timestamp }.thenBy { it.title },
+        )
     }
 
     fun findByRemoteId(remoteId: String, platform: String? = null): VideoItem? {
         if (remoteId.isBlank()) return null
-        return listVideos().firstOrNull { matchesRemoteId(it, remoteId, platform) }
+        return listVideos().firstOrNull {
+            it.hasSource && matchesRemoteId(it, remoteId, platform)
+        }
     }
 
     /**
@@ -49,6 +56,7 @@ class VideoRepository(context: Context) {
     ): VideoItem {
         if (!MediaLibrary.isSupported()) {
             saveMetadata(file.name, metadata)
+            removeStaleMissingMetadata(file.name, metadata)
             return VideoItem.fromFile(file)
         }
         val taken = MediaLibrary.query(appContext).map { it.displayName }.toSet()
@@ -56,9 +64,11 @@ class VideoRepository(context: Context) {
         val entry = MediaLibrary.publish(appContext, file, name, dateMillis)
             ?: return run {
                 saveMetadata(file.name, metadata)
+                removeStaleMissingMetadata(file.name, metadata)
                 VideoItem.fromFile(file)
             }
         saveMetadata(entry.displayName, metadata)
+        removeStaleMissingMetadata(entry.displayName, metadata)
         file.delete()
         return toItem(entry, metadata)
     }
@@ -80,6 +90,10 @@ class VideoRepository(context: Context) {
     }
 
     fun deleteVideo(item: VideoItem): Boolean {
+        if (!item.hasSource) {
+            if (item.name.isBlank()) return false
+            return runCatching { metadataStore.remove(item.name) }.isSuccess
+        }
         val uri = item.uri
         if (uri != null) {
             val deleted = MediaLibrary.delete(appContext, uri)
@@ -89,6 +103,29 @@ class VideoRepository(context: Context) {
         }
         val file = item.file ?: return false
         return deleteLegacyFile(file)
+    }
+
+    /**
+     * 重新下载同名/同 ID 的视频后，清掉指向旧文件名、且文件已不存在的元数据，
+     * 避免视频库里同时出现一个可用卡片和一个灰色占位。
+     */
+    private fun removeStaleMissingMetadata(keepName: String, metadata: VideoMetadata) {
+        val remoteId = metadata.remoteId.trim()
+        if (remoteId.isBlank()) return
+        val presentNames = buildSet {
+            if (MediaLibrary.isSupported()) {
+                addAll(MediaLibrary.query(appContext).map { it.displayName })
+            }
+            downloadDirectory.listFiles()?.forEach { file ->
+                if (file.isFile) add(file.name)
+            }
+        }
+        metadataStore.readAll().forEach { (name, stored) ->
+            if (name == keepName || name in presentNames) return@forEach
+            if (matchesRemoteId(MissingVideoIndex.of(name, stored), remoteId, metadata.platform)) {
+                runCatching { metadataStore.remove(name) }
+            }
+        }
     }
 
     /** 只允许删除暂存目录内的视频源文件，避免任意路径删除。 */

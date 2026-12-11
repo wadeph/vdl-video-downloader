@@ -20,9 +20,30 @@ object PlatformSessions {
     fun withoutPlatform(netscape: String, platform: String): String =
         render(cookieLines(netscape).filter { CookieText.platformOfDomain(it.domain) != platform })
 
+    /**
+     * 更新会话前先移除同平台旧的登录 Cookie。
+     * 浏览器导出与 WebView 登录可能使用不同子域，留下多个同名 sessionid；
+     * 服务端可能选中旧值，导致“已登录但仍被判为受限”。
+     */
+    fun withoutSessionCookies(netscape: String, platform: String): String {
+        val names = sessionCookieNames(platform)
+        if (names.isEmpty()) return render(cookieLines(netscape))
+        return render(
+            cookieLines(netscape).filterNot { line ->
+                CookieText.platformOfDomain(line.domain) == platform && line.name in names
+            },
+        )
+    }
+
+    private fun sessionCookieNames(platform: String): Set<String> = when (platform) {
+        CookieText.PLATFORM_INSTAGRAM -> setOf("sessionid")
+        CookieText.PLATFORM_X -> setOf("auth_token")
+        else -> emptySet()
+    }
+
     fun hasCookieLines(netscape: String): Boolean = cookieLines(netscape).isNotEmpty()
 
-    private data class CookieLine(val domain: String, val text: String)
+    private data class CookieLine(val domain: String, val name: String, val text: String)
 
     private fun cookieLines(netscape: String): List<CookieLine> {
         val lines = mutableListOf<CookieLine>()
@@ -33,7 +54,7 @@ object PlatformSessions {
             if (content.startsWith("#")) return@forEach
             val parts = content.split('\t')
             if (parts.size < 7) return@forEach
-            lines += CookieLine(parts[0], line)
+            lines += CookieLine(parts[0], parts[5], line)
         }
         return lines
     }
@@ -96,8 +117,13 @@ class PlatformSessionStore(context: Context) {
             }
 
             val existing = readExisting()
-            val merged = if (CookieText.isValid(existing)) {
-                CookieText.mergeNetscape(existing, netscape)
+            val cleaned = if (CookieText.isValid(existing)) {
+                PlatformSessions.withoutSessionCookies(existing, platform)
+            } else {
+                existing
+            }
+            val merged = if (CookieText.isValid(cleaned)) {
+                CookieText.mergeNetscape(cleaned, netscape)
             } else {
                 netscape
             }
