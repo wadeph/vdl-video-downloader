@@ -1,6 +1,7 @@
 package com.vdl.android.ui
 
 import android.app.AlertDialog
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -26,6 +27,8 @@ import com.vdl.android.cloud.SocialRepository
 import com.vdl.android.data.CookieText
 import com.vdl.android.data.DateFilter
 import com.vdl.android.data.LibraryEntry
+import com.vdl.android.data.LibrarySort
+import com.vdl.android.data.LibrarySorting
 import com.vdl.android.data.VideoFilter
 import com.vdl.android.databinding.DialogFilterBinding
 import com.vdl.android.databinding.DialogMissingVideoBinding
@@ -52,6 +55,9 @@ class LibraryFragment : Fragment() {
     private var platformFilter: String? = null
     private var currentFilter: DateFilter = DateFilter.ALL
     private var specificDate: LocalDate? = null
+    private var favoritesOnly: Boolean = false
+    private var favoriteKeys: Set<String> = emptySet()
+    private var sort: LibrarySort = LibrarySort.NEWEST
 
     private val social by lazy { SocialRepository.get(requireContext()) }
 
@@ -66,6 +72,12 @@ class LibraryFragment : Fragment() {
         query = savedInstanceState?.getString(KEY_QUERY).orEmpty()
         platformFilter = savedInstanceState?.getString(KEY_PLATFORM)
             ?.takeIf { it.isNotBlank() }
+        favoritesOnly = savedInstanceState?.getBoolean(KEY_FAVORITES) ?: false
+        sort = requireContext()
+            .getSharedPreferences(PREF_UI, Context.MODE_PRIVATE)
+            .getString(KEY_SORT, LibrarySort.NEWEST.name)
+            ?.let { runCatching { LibrarySort.valueOf(it) }.getOrNull() }
+            ?: LibrarySort.NEWEST
     }
 
     override fun onCreateView(
@@ -99,6 +111,7 @@ class LibraryFragment : Fragment() {
 
         setupSearch()
         binding.filterButton.setOnClickListener { showFilterDialog() }
+        binding.sortButton.setOnClickListener { showSortMenu() }
         updateFilterButton()
         observeData()
         applyFilter()
@@ -126,6 +139,14 @@ class LibraryFragment : Fragment() {
         var selectedPlatform = platformFilter
         var selectedDate = currentFilter
         var selectedSpecific = specificDate
+        var selectedFavorites = favoritesOnly
+
+        content.showChips.check(
+            if (favoritesOnly) R.id.show_favorites else R.id.show_all,
+        )
+        content.showChips.setOnCheckedStateChangeListener { _, checkedIds ->
+            selectedFavorites = checkedIds.firstOrNull() == R.id.show_favorites
+        }
 
         content.platformChips.check(
             when (platformFilter) {
@@ -188,6 +209,7 @@ class LibraryFragment : Fragment() {
                 platformFilter = selectedPlatform
                 currentFilter = selectedDate
                 specificDate = selectedSpecific
+                favoritesOnly = selectedFavorites
                 updateFilterButton()
                 applyFilter()
             }
@@ -204,6 +226,7 @@ class LibraryFragment : Fragment() {
         platformFilter = null
         currentFilter = DateFilter.ALL
         specificDate = null
+        favoritesOnly = false
         updateFilterButton()
         applyFilter()
     }
@@ -247,6 +270,9 @@ class LibraryFragment : Fragment() {
             }
             DateFilter.ALL -> Unit
         }
+        if (favoritesOnly) {
+            labels += getString(R.string.filter_favorites)
+        }
         binding.filterButton.text =
             if (labels.isEmpty()) getString(R.string.filter) else labels.joinToString(" · ")
     }
@@ -257,6 +283,12 @@ class LibraryFragment : Fragment() {
                 launch {
                     viewModel.entries.collect { videos ->
                         allVideos = videos
+                        applyFilter()
+                    }
+                }
+                launch {
+                    viewModel.favoriteKeys.collect { keys ->
+                        favoriteKeys = keys
                         applyFilter()
                     }
                 }
@@ -281,10 +313,13 @@ class LibraryFragment : Fragment() {
             specificDate = specificDate,
             query = query,
             platform = platformFilter,
+            favoritesOnly = favoritesOnly,
+            favoriteKeys = favoriteKeys,
         )
-        adapter.submitList(filtered)
+        val sorted = LibrarySorting.sort(filtered, sort)
+        adapter.submitList(sorted)
 
-        val empty = filtered.isEmpty()
+        val empty = sorted.isEmpty()
         binding.videoGrid.isVisible = !empty
         binding.emptyState.isVisible = empty
         binding.emptyAction.isVisible = allVideos.isEmpty()
@@ -296,7 +331,7 @@ class LibraryFragment : Fragment() {
         )
 
         val totalSize = allVideos.sumOf { it.sizeBytes }
-        binding.countText.text = if (filtered.size == allVideos.size) {
+        binding.countText.text = if (sorted.size == allVideos.size) {
             getString(
                 R.string.library_summary,
                 allVideos.size,
@@ -305,7 +340,7 @@ class LibraryFragment : Fragment() {
         } else {
             getString(
                 R.string.library_summary_filtered,
-                filtered.size,
+                sorted.size,
                 allVideos.size,
                 formatFileSize(requireContext(), totalSize),
             )
@@ -393,12 +428,46 @@ class LibraryFragment : Fragment() {
         }
     }
 
+    private fun showSortMenu() {
+        val popup = PopupMenu(requireContext(), binding.sortButton)
+        popup.menuInflater.inflate(R.menu.menu_library_sort, popup.menu)
+        val checkedId = when (sort) {
+            LibrarySort.NEWEST -> R.id.sort_newest
+            LibrarySort.OLDEST -> R.id.sort_oldest
+            LibrarySort.TITLE -> R.id.sort_title
+        }
+        popup.menu.findItem(checkedId)?.isChecked = true
+        popup.setOnMenuItemClickListener { menuItem ->
+            val selected = when (menuItem.itemId) {
+                R.id.sort_oldest -> LibrarySort.OLDEST
+                R.id.sort_title -> LibrarySort.TITLE
+                else -> LibrarySort.NEWEST
+            }
+            if (selected != sort) {
+                sort = selected
+                requireContext()
+                    .getSharedPreferences(PREF_UI, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_SORT, sort.name)
+                    .apply()
+                applyFilter()
+            }
+            true
+        }
+        popup.show()
+    }
+
     private fun showVideoMenu(item: LibraryEntry, anchor: View) {
         val popup = PopupMenu(requireContext(), anchor)
         popup.menuInflater.inflate(R.menu.menu_video_item, popup.menu)
         val local = item.local?.takeIf { it.hasSource }
         val signedIn = social.account.value != null
+        val favorite = item.key in favoriteKeys
 
+        popup.menu.findItem(R.id.action_favorite)?.apply {
+            setTitle(if (favorite) R.string.unfavorite else R.string.favorite)
+            isVisible = item.key.isNotBlank()
+        }
         popup.menu.findItem(R.id.action_share).isVisible = local != null
         popup.menu.findItem(R.id.action_share_followers).isVisible = signedIn && local != null
         popup.menu.findItem(R.id.action_open_original).isVisible =
@@ -407,6 +476,10 @@ class LibraryFragment : Fragment() {
 
         popup.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
+                R.id.action_favorite -> {
+                    viewModel.toggleFavorite(item)
+                    true
+                }
                 R.id.action_share -> {
                     shareVideo(item)
                     true
@@ -467,6 +540,7 @@ class LibraryFragment : Fragment() {
         outState.putString(KEY_DATE, specificDate?.toString())
         outState.putString(KEY_QUERY, query)
         outState.putString(KEY_PLATFORM, platformFilter.orEmpty())
+        outState.putBoolean(KEY_FAVORITES, favoritesOnly)
         super.onSaveInstanceState(outState)
     }
 
@@ -481,6 +555,10 @@ class LibraryFragment : Fragment() {
         private const val KEY_DATE = "date"
         private const val KEY_QUERY = "query"
         private const val KEY_PLATFORM = "platform"
+        private const val KEY_FAVORITES = "favorites"
         private const val DATE_PICKER_TAG = "date_picker"
+
+        private const val PREF_UI = "vdl_ui"
+        private const val KEY_SORT = "library_sort"
     }
 }
