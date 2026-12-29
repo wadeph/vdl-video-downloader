@@ -46,14 +46,15 @@ MP4，不再走逐片 HLS；网络失败时依次尝试 IPv4 与匿名请求，�
 界面会说明原因并提供“改用粘贴 Cookie”。
 2.4.0 为被文件管理器或相册删除的视频保留灰色渐变卡片：点击可选择从原链接重新下载、
 从视频库移除或取消；重新下载会跳过缺失记录并清理旧元数据。
+2.4.1 在视频库向下滚动时自动收起搜索栏，向上滚动、回到顶部或回到页面时恢复。
 以上版本与 1.3.0 使用同一调试签名，可直接覆盖安装。
 
 ## 安装包
 
 | 文件 | 适用设备 | 大小 |
 | --- | --- | --- |
-| [`VDL-2.4.0-arm64.apk`](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.4.0/VDL-2.4.0-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 63 MB |
-| [`VDL-2.4.0.apk`](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.4.0/VDL-2.4.0.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
+| [`VDL-2.4.1-arm64.apk`](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.4.1/VDL-2.4.1-arm64.apk) | 绝大多数现代 Android 手机（arm64-v8a，推荐） | 约 63 MB |
+| [`VDL-2.4.1.apk`](https://github.com/wadeph/vdl-video-downloader/releases/download/v2.4.1/VDL-2.4.1.apk) | 通用包（arm64-v8a / armeabi-v7a / x86_64） | 约 156 MB |
 
 系统要求：Android 8.0（API 26）及以上。
 
@@ -67,8 +68,8 @@ APK 为 debug 签名，可直接侧载安装：
 
 SHA-256：
 
-- arm64：`AF7AEDD9D21B7EA76F578A801E316A4409C5DA3FC18420FD5740630DDDD7A99F`
-- 通用：`7C0B1B535F19EB85E296E15287D896751EDC741C71066968B8A18E7E6FDF5201`
+- arm64：`B3D2AC0FDD9B5A458F3EBB46F59724478637A79FF60A90968128FBAD382C674A`
+- 通用：`C62B2CE37147750B99BE77CC6357FB64AF7EE7A2D34292D5396CC273C3A27FC7`
 
 > 这两个安装包**已内置 Firebase 配置**（项目 `vdl-download`）：注册/登录后即可设置账号名、
 > 关注他人并查看关注动态。若要在自己的 Firebase 项目中使用，按下方 Lite 步骤配置后重新构建。
@@ -384,7 +385,7 @@ cd android-app
   下载失败恢复路由、平台会话选择性移除、过期回调与重复重试守卫、
   缺失视频卡片恢复与去重等。
 - `:app:compileDebugKotlin`、`:app:assembleDebug` 与 `:app:testDebugUnitTest` 均通过；
-  `aapt2 dump badging` 确认两个安装包为 `versionCode 40 / versionName 2.4.0`，
+  `aapt2 dump badging` 确认两个安装包为 `versionCode 41 / versionName 2.4.1`，
   arm64 包仅含 `arm64-v8a`，通用包含三种 ABI。
 - X 下载修复已用同版本 yt-dlp（2026.10.26）在桌面复验：同一链接的
   `b[ext=mp4]/b/bv*+ba` 选中 `http-2176`（1080×608，含 H.264 视频与 AAC 音轨），
