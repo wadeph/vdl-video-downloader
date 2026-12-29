@@ -17,6 +17,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import androidx.transition.AutoTransition
+import androidx.transition.TransitionManager
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -52,6 +55,8 @@ class LibraryFragment : Fragment() {
     private var platformFilter: String? = null
     private var currentFilter: DateFilter = DateFilter.ALL
     private var specificDate: LocalDate? = null
+    private var searchBarVisible = true
+    private var searchScrollAccum = 0
 
     private val social by lazy { SocialRepository.get(requireContext()) }
 
@@ -108,6 +113,8 @@ class LibraryFragment : Fragment() {
         super.onResume()
         // 文件可能已在文件管理器/相册中被删除，重新扫描以显示灰色缺失卡片。
         viewModel.refreshVideos()
+        // 回到页面时恢复搜索栏，避免用户找不到入口。
+        setSearchBarVisible(true, animated = false)
     }
 
     private fun setupSearch() {
@@ -119,6 +126,51 @@ class LibraryFragment : Fragment() {
             query = text?.toString().orEmpty()
             applyFilter()
         }
+        binding.videoGrid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy == 0) return
+                if (binding.searchEdit.hasFocus()) {
+                    searchScrollAccum = 0
+                    return
+                }
+                if ((dy > 0 && searchScrollAccum < 0) || (dy < 0 && searchScrollAccum > 0)) {
+                    searchScrollAccum = 0
+                }
+                searchScrollAccum += dy
+                when {
+                    searchScrollAccum > 24 &&
+                        searchBarVisible &&
+                        recyclerView.canScrollVertically(1) -> {
+                        setSearchBarVisible(false)
+                        searchScrollAccum = 0
+                    }
+
+                    searchScrollAccum < -24 && !searchBarVisible -> {
+                        setSearchBarVisible(true)
+                        searchScrollAccum = 0
+                    }
+
+                    !recyclerView.canScrollVertically(-1) && !searchBarVisible -> {
+                        setSearchBarVisible(true)
+                        searchScrollAccum = 0
+                    }
+                }
+            }
+        })
+    }
+
+    /** 向下滚动时收起搜索栏，向上滚动时恢复，给视频网格腾出空间。 */
+    private fun setSearchBarVisible(visible: Boolean, animated: Boolean = true) {
+        if (searchBarVisible == visible) return
+        searchBarVisible = visible
+        searchScrollAccum = 0
+        if (animated) {
+            TransitionManager.beginDelayedTransition(
+                binding.root,
+                AutoTransition().setDuration(180),
+            )
+        }
+        binding.searchInput.isVisible = visible
     }
 
     private fun showFilterDialog() {
